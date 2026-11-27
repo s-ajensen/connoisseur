@@ -1,0 +1,107 @@
+connoisseur-recommenders {
+  all: initial;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+
+  .row {
+    --size: 32px;
+    --overlap: 8px;
+    --inset: 8px;
+    position: absolute;
+    top: var(--inset);
+    left: var(--inset);
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    color: #fff;
+    font-family: "Roboto", "Arial", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+  }
+
+  &[place="preview"] .row {
+    opacity: 0.6;
+    transition: opacity 150ms ease-out;
+  }
+
+  &[place="preview"] .row:hover {
+    opacity: 1;
+  }
+
+  @container (width < 260px) {
+    .row {
+      --size: 24px;
+      --overlap: 6px;
+      --inset: 6px;
+      font-size: 11px;
+    }
+  }
+
+  .friend,
+  .more {
+    position: relative;
+  }
+
+  .friend + .friend,
+  .friend + .more {
+    margin-left: calc(-1 * var(--overlap));
+  }
+
+  .friend:hover,
+  .more:hover {
+    z-index: 1;
+  }
+
+  .avatar,
+  .count {
+    box-sizing: border-box;
+    height: var(--size);
+    border: 2px solid #fff;
+    border-radius: calc(var(--size) / 2);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 50%);
+  }
+
+  .avatar {
+    display: block;
+    width: var(--size);
+    object-fit: cover;
+    background: #606060;
+  }
+
+  .count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--size);
+    padding: 0 6px;
+    background: rgb(0 0 0 / 60%);
+  }
+
+  .label {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 50cqw;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 80%);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .more .label {
+    white-space: normal;
+  }
+
+  .friend:hover .label,
+  .more:hover .label {
+    display: block;
+  }
+}

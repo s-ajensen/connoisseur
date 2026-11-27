@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Connoisseur",
+  "version": "0.1.0",
+  "description": "Shows which of your Friendly friends recommended a YouTube video.",
+  "background": {
+    "service_worker": "worker/worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "css": ["page/avatars.css"],
+      "js": [
+        "page/placements.js",
+        "page/avatars.js",
+        "page/watcher.js",
+        "page/run.js"
+      ]
+    }
+  ]
+}

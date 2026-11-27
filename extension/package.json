@@ -1,0 +1,11 @@
+{
+  "name": "connoisseur",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"spec/**/*.spec.js\""
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

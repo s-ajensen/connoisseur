@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import { extensionDirectory } from "../../helpers/extension.js";
+
+const fixtureDirectory = new URL("../fixtures/", import.meta.url);
+
+export function openPage(bodyHtml, { scripts = [], stylesheets = [], globals = {} } = {}) {
+  const dom = new JSDOM(`<!doctype html><html><body>${bodyHtml}</body></html>`, {
+    url: "https://www.youtube.com/",
+    runScripts: "outside-only",
+  });
+  Object.assign(dom.window, globals);
+  for (const stylesheet of stylesheets) addStylesheet(dom, stylesheet);
+  for (const script of scripts) runPageScript(dom, script);
+  return dom.window;
+}
+
+export function readFixture(name) {
+  return readFileSync(new URL(`${name}.html`, fixtureDirectory), "utf8");
+}
+
+function addStylesheet(dom, stylesheet) {
+  const style = dom.window.document.createElement("style");
+  style.textContent = readExtensionFile(stylesheet);
+  dom.window.document.head.append(style);
+}
+
+function runPageScript(dom, script) {
+  const url = new URL(script, extensionDirectory);
+  const source = readExtensionFile(script);
+  new vm.Script(source, { filename: fileURLToPath(url) }).runInContext(dom.getInternalVMContext());
+}
+
+function readExtensionFile(path) {
+  return readFileSync(new URL(path, extensionDirectory), "utf8");
+}
