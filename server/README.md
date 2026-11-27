@@ -10,8 +10,7 @@ clojure -M:spec
 
 ## Run Server
 
-The server reads `resources/config/connoisseur.edn`: the `:base` config merged
-with the profile for the environment. The environment defaults to development.
+The server reads `resources/config/connoisseur.edn`. Default environment is `development`
 
 ```sh
 clojure -M:run                             # development

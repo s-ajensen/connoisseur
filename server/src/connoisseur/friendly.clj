@@ -1,5 +1,6 @@
 (ns connoisseur.friendly
   (:require [clojure.string :as str]
+            [connoisseur.config :as config]
             [jsonista.core :as json]
             [org.httpkit.client :as http]))
 
@@ -23,10 +24,13 @@
       (throw-unavailable nil))
     response))
 
-(defn- post-json! [url path headers body]
+(defn- ->url [path]
+  (str (:friendly-url config/env) path))
+
+(defn- post-json! [path headers body]
   (send-request!
     {:method  :post
-     :url     (str url path)
+     :url     (->url path)
      :headers (assoc headers "Content-Type" "application/json")
      :body    (json/write-value-as-string body)}))
 
@@ -36,10 +40,10 @@
 (defn- ->auth-headers [{:keys [id token]}]
   {"X-User-Id" (str id) "X-Token" token})
 
-(defn- get-json! [url path auth]
+(defn- get-json! [path auth]
   (let [response (send-request!
                    {:method  :get
-                    :url     (str url path)
+                    :url     (->url path)
                     :headers (->auth-headers auth)})]
     (case (:status response)
       200 (read-json response)
@@ -49,48 +53,47 @@
 (defn- possible-code? [code]
   (re-matches #"[1-9]\d{7}" code))
 
-(defn- send-code! [url email code]
-  (let [response (post-json! url "/auth/login" {}
+(defn- send-code! [email code]
+  (let [response (post-json! "/auth/login" {}
                    {:email email :code (parse-long code)})]
     (case (:status response)
       200 (select-keys (read-json response) [:id :token])
       403 nil
       (throw-unavailable (:status response)))))
 
-(defn- ->avatar-url [url {:keys [id accessHash]}]
-  (str url "/files/download/" id "/" accessHash))
+(defn- ->avatar-url [{:keys [id accessHash]}]
+  (->url (str "/files/download/" id "/" accessHash)))
 
-(defn- ->user [url {:keys [id nickname avatar]}]
+(defn- ->user [{:keys [id nickname avatar]}]
   {:id         id
    :nickname   nickname
-   :avatar-url (some->> avatar (->avatar-url url))})
+   :avatar-url (some-> avatar ->avatar-url)})
 
 (defn ->locale [lang-tag]
   (if (= "ru" (read-language lang-tag)) "ru" "en"))
 
-(defn request-code! [url email locale]
-  (let [{:keys [status]} (post-json! url "/auth/email"
+(defn request-code! [email locale]
+  (let [{:keys [status]} (post-json! "/auth/email"
                            {"X-Locale" locale} {:email email})]
     (case status
       200 true
       401 false
       (throw-unavailable status))))
 
-(defn log-in! [url email code]
+(defn log-in! [email code]
   (when (possible-code? code)
-    (send-code! url email code)))
+    (send-code! email code)))
 
-(defn find-self [url auth]
-  (->user url (:user (get-json! url "/users/details2" auth))))
+(defn find-self [auth]
+  (->user (:user (get-json! "/users/details2" auth))))
 
-(defn list-friends [url auth]
-  (mapv #(->user url %)
-    (:friends (get-json! url "/network/details" auth))))
+(defn list-friends [auth]
+  (mapv ->user (:friends (get-json! "/network/details" auth))))
 
-(defn log-out! [url auth]
+(defn log-out! [auth]
   (let [{:keys [status]} (send-request!
                            {:method  :post
-                            :url     (str url "/auth/logout")
+                            :url     (->url "/auth/logout")
                             :headers (->auth-headers auth)})]
     (when-not (= 200 status)
       (throw-unavailable status))))

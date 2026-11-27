@@ -1,5 +1,6 @@
 (ns connoisseur.friendly-spec
-  (:require [connoisseur.friendly :as friendly]
+  (:require [connoisseur.config :as config]
+            [connoisseur.friendly :as friendly]
             [connoisseur.helpers.fake-friendly :as fake]
             [speclj.core :refer [around context describe it should=]])
   (:import (clojure.lang ExceptionInfo)
@@ -34,6 +35,13 @@
   (with-open [socket (ServerSocket. 0)]
     (f (->local-url socket))))
 
+(defn- with-friendly-url [url f]
+  (with-redefs [config/env (assoc config/env :friendly-url url)]
+    (f)))
+
+(defn- request-code-at [url]
+  (with-friendly-url url #(friendly/request-code! (:email niko) "en")))
+
 (defn- read-thrown-data [f]
   (try
     (f)
@@ -42,10 +50,10 @@
       (ex-data e))))
 
 (defn- request-code [email locale]
-  (friendly/request-code! (fake/read-url *fake*) email locale))
+  (friendly/request-code! email locale))
 
 (defn- log-in [email code]
-  (friendly/log-in! (fake/read-url *fake*) email code))
+  (friendly/log-in! email code))
 
 (defn- read-mailed-code [email]
   (request-code email "en")
@@ -55,12 +63,10 @@
   (str (fake/read-url *fake*) "/files/download/724/roman-avatar-hash"))
 
 (defn- find-self [account]
-  (friendly/find-self (fake/read-url *fake*)
-    (fake/authorize! *fake* (:id account))))
+  (friendly/find-self (fake/authorize! *fake* (:id account))))
 
 (defn- list-friends [account]
-  (friendly/list-friends (fake/read-url *fake*)
-    (fake/authorize! *fake* (:id account))))
+  (friendly/list-friends (fake/authorize! *fake* (:id account))))
 
 (describe "friendly"
   (context "->locale"
@@ -86,21 +92,19 @@
             (fake/add-account! fake niko)
             (fake/add-account! fake roman)
             (fake/add-account! fake jacob)
-            (it)))))
+            (with-friendly-url (fake/read-url fake) it)))))
 
     (context "request-code!"
       (it "throws unavailable when Friendly is unreachable"
         (should= unavailable
-          (read-thrown-data
-            #(friendly/request-code! (find-closed-url) (:email niko) "en"))))
+          (read-thrown-data #(request-code-at (find-closed-url)))))
 
       (it "throws unavailable when Friendly does not answer in time"
         (with-redefs [friendly/timeout-ms 50]
           (with-silent-url
             (fn [url]
               (should= unavailable
-                (read-thrown-data
-                  #(friendly/request-code! url (:email niko) "en")))))))
+                (read-thrown-data #(request-code-at url)))))))
 
       (it "throws unavailable with the status Friendly answers unexpectedly"
         (fake/fail-requests! *fake* 503)
@@ -136,8 +140,7 @@
                               (read-mailed-code (:email niko)))]
           (should= [:id :token] (sort (keys authorization)))
           (should= 1 (:id authorization))
-          (should= 1 (:id (friendly/find-self (fake/read-url *fake*)
-                            authorization))))))
+          (should= 1 (:id (friendly/find-self authorization))))))
 
     (context "find-self"
       (it "throws unavailable with the status Friendly answers unexpectedly"
@@ -150,7 +153,7 @@
           (fake/revoke! *fake* authorization)
           (should= unauthorized
             (read-thrown-data
-              #(friendly/find-self (fake/read-url *fake*) authorization)))))
+              #(friendly/find-self authorization)))))
 
       (it "finds the user an authorization belongs to"
         (should= {:id 1 :nickname "Niko Bellic" :avatar-url nil}
@@ -170,8 +173,7 @@
           (fake/revoke! *fake* authorization)
           (should= unauthorized
             (read-thrown-data
-              #(friendly/list-friends (fake/read-url *fake*)
-                 authorization)))))
+              #(friendly/list-friends authorization)))))
 
       (it "lists no friends for a user who has none"
         (should= [] (list-friends jacob)))
@@ -191,12 +193,10 @@
         (fake/fail-requests! *fake* 503)
         (should= (assoc unavailable :status 503)
           (read-thrown-data
-            #(friendly/log-out! (fake/read-url *fake*)
-               (fake/authorize! *fake* (:id niko))))))
+            #(friendly/log-out! (fake/authorize! *fake* (:id niko))))))
 
       (it "makes Friendly reject the token"
-        (let [url           (fake/read-url *fake*)
-              authorization (fake/authorize! *fake* (:id niko))]
-          (should= nil (friendly/log-out! url authorization))
+        (let [authorization (fake/authorize! *fake* (:id niko))]
+          (should= nil (friendly/log-out! authorization))
           (should= unauthorized
-            (read-thrown-data #(friendly/find-self url authorization))))))))
+            (read-thrown-data #(friendly/find-self authorization))))))))
