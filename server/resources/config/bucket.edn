@@ -1,0 +1,10 @@
+{:impl             :jdbc
+ :dialect          :sqlite3
+ :dbtype           "sqlite"
+ :dbname           "connoisseur.db"
+ :connection-pool? true
+ :min-pool-size    1
+ :max-pool-size    4
+ :full-schema      connoisseur.schema.full/full-schema
+ :migration-ns     connoisseur.migrations
+ :config-var       connoisseur.config/bucket-overrides}
