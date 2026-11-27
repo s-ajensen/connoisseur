@@ -1,35 +1,30 @@
 (ns connoisseur.config-spec
-  (:require [clojure.java.io :as io]
-            [connoisseur.config :as config]
-            [connoisseur.helpers.temp-dir :refer [with-temp-dir]]
-            [speclj.core :refer [around describe it should= should-throw]]))
+  (:require [connoisseur.config :as config]
+            [speclj.core :refer [describe it should-not-contain should=
+                                 should-throw]]))
 
-(def ^:dynamic *dir*)
-
-(defn- load-written [config]
-  (let [file (io/file *dir* "config.edn")]
-    (spit file (pr-str config))
-    (config/load-config file)))
+(def profiles
+  {:base      {:city "Liberty City" :borough "Broker"}
+   :algonquin {:borough "Algonquin" :safehouse "Middle Park East"}
+   :alderney  {:borough "Alderney"
+               :prison  "Alderney State Correctional Facility"}})
 
 (describe "config"
-  (around [it]
-    (with-temp-dir
-      (fn [dir]
-        (binding [*dir* dir]
-          (it)))))
+  (it "fails for an environment with no profile, naming the environment"
+    (should-throw clojure.lang.ExceptionInfo #"bohan"
+      (config/merge-profile profiles "bohan")))
 
-  (it "throws when there is no config file"
-    (should-throw clojure.lang.ExceptionInfo
-      (config/load-config (io/file *dir* "missing.edn"))))
+  (it "fails for base, which is shared and not an environment"
+    (should-throw clojure.lang.ExceptionInfo #"base"
+      (config/merge-profile profiles "base")))
 
-  (it "binds to 127.0.0.1 when the config names no address"
-    (should= "127.0.0.1" (:bind (load-written {:port 3200}))))
+  (it "keeps a base value the profile does not set"
+    (should= "Liberty City"
+      (:city (config/merge-profile profiles "algonquin"))))
 
-  (it "keeps the address the config names"
-    (should= "0.0.0.0" (:bind (load-written {:bind "0.0.0.0"}))))
+  (it "takes the profile's value over the base value"
+    (should= "Algonquin"
+      (:borough (config/merge-profile profiles "algonquin"))))
 
-  (it "keeps the port, the sessions and the users"
-    (let [written {:port     3200
-                   :sessions {"roman-secret" 2184}
-                   :users    {2184 {:nickname "Roman Bellic" :friends [1]}}}]
-      (should= written (dissoc (load-written written) :bind)))))
+  (it "leaves out a key that only another profile sets"
+    (should-not-contain :prison (config/merge-profile profiles "algonquin"))))

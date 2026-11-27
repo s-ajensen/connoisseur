@@ -4,6 +4,7 @@
         metosin/reitit-ring {:mvn/version "0.11.0"}
         metosin/reitit-malli {:mvn/version "0.11.0"}
         metosin/muuntaja {:mvn/version "0.6.12"}
+        metosin/jsonista {:mvn/version "1.0.1"}
         com.cleancoders.c3kit/apron {:mvn/version "3.0.1"}
         com.cleancoders.c3kit/bucket {:mvn/version "3.0.0"}
         com.github.seancorfield/next.jdbc {:mvn/version "1.3.1070"}

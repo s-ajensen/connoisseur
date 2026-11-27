@@ -10,17 +10,18 @@ clojure -M:spec
 
 ## Run Server
 
-The server reads an EDN config file (see config.example.edn)
+The server reads `resources/config/connoisseur.edn`: the `:base` config merged
+with the profile for the environment. The environment defaults to development.
 
 ```sh
-cp config.example.edn config.edn
-clojure -M:run
+clojure -M:run                             # development
+CONNOISSEUR_ENV=production clojure -M:run  # production
 ```
 
 The config keys:
 
 - `:port` — the port the server listens on.
-- `:bind` — the address to listen on. Default `127.0.0.1`.
+- `:bind` — the address to listen on.
 - `:sessions` — a map from session secret to Friendly user id.
 - `:users` — a map from Friendly user id to `:nickname`, `:avatar-url` and
   `:friends`, a list of user ids.
@@ -47,7 +48,7 @@ clojure -M:migrate help     # show every command
 
 ## Walk-through
 
-With the example config running, Roman recommends a video:
+With the server running in development, Roman recommends a video:
 
 ```sh
 curl -i -X PUT -H "Authorization: Bearer roman-example-secret" \

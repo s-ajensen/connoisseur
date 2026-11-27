@@ -24,17 +24,16 @@
             2184 {:nickname "Roman Bellic" :friends [1]}
             99   {:nickname "Dimitri Rascalov"}})
 
-(defn- write-config [dir port]
-  (let [file (io/file dir "config.edn")]
-    (spit file (pr-str {:port port :sessions sessions :users users}))
-    file))
+(defn- build-env []
+  {:port *port* :bind "127.0.0.1" :sessions sessions :users users})
 
 (defn- database-file []
   (io/file *dir* "connoisseur.db"))
 
 (defn- run-server [f]
-  (with-redefs [config/bucket-overrides {:dbname (str (database-file))}]
-    (let [stop (main/start (write-config *dir* *port*))]
+  (with-redefs [config/env              (build-env)
+                config/bucket-overrides {:dbname (str (database-file))}]
+    (let [stop (main/start)]
       (try
         (f)
         (finally

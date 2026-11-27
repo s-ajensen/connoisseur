@@ -33,12 +33,11 @@
   @(http/server-stop! server)
   (app/stop! services))
 
-(defn start [config-file]
-  (let [config (config/load-config config-file)]
-    (app/start! services)
-    (partial stop-all (start-http config))))
+(defn start []
+  (app/start! services)
+  (partial stop-all (start-http config/env)))
 
-(defn -main [& [config-file]]
+(defn -main []
   (log/set-level! :info)
-  (let [stop (start (or config-file "config.edn"))]
+  (let [stop (start)]
     (.addShutdownHook (Runtime/getRuntime) (Thread. ^Runnable stop))))

@@ -1,4 +1,3 @@
-/config.edn
 /.cpcache/
 *.db
 *.db-journal
