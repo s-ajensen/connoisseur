@@ -4,13 +4,12 @@
 
 (def bucket-overrides {})
 
-(defn- find-profile [profiles environment]
-  (or (get (dissoc profiles :base) (keyword environment))
-    (throw (ex-info (str "No config profile for environment " environment)
-             {:environment environment}))))
-
 (defn merge-profile [profiles environment]
-  (merge (:base profiles) (find-profile profiles environment)))
+  (let [profile (get (dissoc profiles :base) (keyword environment))]
+    (when-not profile
+      (throw (ex-info (str "No config profile for environment " environment)
+               {:environment environment})))
+    (merge (:base profiles) profile)))
 
 (def environment (app/find-env "connoisseur.env" "CONNOISSEUR_ENV"))
 

@@ -22,10 +22,6 @@
            (cond-> {:type :friendly/unavailable}
              status (assoc :status status)))))
 
-(defn- throw-unauthorized []
-  (throw (ex-info "Friendly rejected the token"
-           {:type :friendly/unauthorized})))
-
 (defn- send-request! [request]
   (let [response @(http/request (assoc request :timeout timeout-ms :as :text))]
     (when (:error response)
@@ -63,27 +59,16 @@
                     :headers (->auth-headers auth)})]
     (case (:status response)
       200 (read-json response)
-      401 (throw-unauthorized)
+      401 (throw (ex-info "Friendly rejected the token"
+                   {:type :friendly/unauthorized}))
       (throw-unavailable (:status response)))))
-
-(defn- possible-code? [code]
-  (re-matches #"[1-9]\d{7}" code))
-
-(defn- send-code! [email code]
-  (let [response (post-json! "/auth/login" {}
-                   {:email email :code (parse-long code)})]
-    (case (:status response)
-      200 (check-shape Auth (select-keys (read-json response) [:id :token]))
-      403 nil
-      (throw-unavailable (:status response)))))
-
-(defn- ->avatar-url [{:keys [id accessHash]}]
-  (->url (str "/files/download/" id "/" accessHash)))
 
 (defn- ->user [{:keys [id nickname avatar]}]
-  {:id         id
-   :nickname   nickname
-   :avatar-url (some-> avatar ->avatar-url)})
+  (let [{file-id :id access-hash :accessHash} avatar]
+    {:id         id
+     :nickname   nickname
+     :avatar-url (when avatar
+                   (->url (str "/files/download/" file-id "/" access-hash)))}))
 
 (defn ->locale [lang-tag]
   (if (= "ru" (re-find #"^[a-z]+" (str lang-tag))) "ru" "en"))
@@ -96,9 +81,18 @@
       401 false
       (throw-unavailable status))))
 
+(defn valid? [code]
+  (re-matches #"[1-9]\d{7}" code))
+
 (defn log-in! [email code]
-  (when (possible-code? code)
-    (send-code! email code)))
+  (when (valid? code)
+    (let [response (post-json! "/auth/login" {}
+                     {:email email :code (parse-long code)})
+          identity (-> (read-json response) (select-keys [:id :token]) delay)]
+      (case (:status response)
+        200 (check-shape Auth @identity)
+        403 nil
+        (throw-unavailable (:status response))))))
 
 (defn find-self [auth]
   (->> (get-json! "/users/details2" auth)

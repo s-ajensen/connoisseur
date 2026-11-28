@@ -32,6 +32,14 @@
             :started-at      started-at})
     secret))
 
+(defn- try-start! [auth now]
+  (try
+    (let [user (friendly/find-self auth)]
+      {:secret (start! auth (now)) :user user})
+    (catch Exception e
+      (friendly/log-out! auth)
+      (throw e))))
+
 (defn find-auth [secret]
   (when-let [{:keys [user-id encrypted-token]} (find-session secret)]
     (when-let [token (secret/decrypt-token secret user-id encrypted-token)]
@@ -66,12 +74,7 @@
   (let [{:keys [email code]} (read-body request)
         now                  (get-in request [:context :now])]
     (if-let [auth (friendly/log-in! email (str/replace code "-" ""))]
-      (try
-        (let [user (friendly/find-self auth)]
-          (response/created {:secret (start! auth (now)) :user user}))
-        (catch Exception e
-          (friendly/log-out! auth)
-          (throw e)))
+      (response/created (try-start! auth now))
       (response/forbidden))))
 
 (defn web-end [request]

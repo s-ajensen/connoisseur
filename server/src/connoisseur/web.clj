@@ -67,7 +67,7 @@
    coercion/coerce-exceptions-middleware
    coercion/coerce-response-middleware])
 
-(defn- routes []
+(def ^:private routes
   [["/session/code"
     {:post {:middleware public
             :parameters {:body session/CodeRequest}
@@ -91,6 +91,6 @@
 
 (defn handler [context]
   (ring/ring-handler
-    (ring/router (routes) {:data {:coercion   malli-coercion
-                                  :middleware (build-middleware context)}})
+    (ring/router routes {:data {:coercion   malli-coercion
+                                :middleware (build-middleware context)}})
     (ring/create-default-handler)))

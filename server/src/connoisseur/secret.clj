@@ -47,15 +47,6 @@
     (System/arraycopy tail 0 joined (alength head) (alength tail))
     joined))
 
-(defn- decrypt-bytes [secret user-id ^bytes data]
-  (let [nonce  (Arrays/copyOfRange data 0 (int nonce-length))
-        cipher (create-cipher Cipher/DECRYPT_MODE secret user-id nonce)]
-    (try
-      (.doFinal cipher data (int nonce-length)
-                (- (alength data) nonce-length))
-      (catch AEADBadTagException _
-        nil))))
-
 (defn generate []
   (->text (generate-bytes secret-length)))
 
@@ -68,5 +59,12 @@
     (->text (join-bytes nonce (.doFinal cipher (->bytes token))))))
 
 (defn decrypt-token [secret user-id encrypted]
-  (some-> (decrypt-bytes secret user-id (text->bytes encrypted))
-    bytes->string))
+  (let [^bytes data (text->bytes encrypted)
+        nonce       (Arrays/copyOfRange data 0 (int nonce-length))
+        cipher      (create-cipher Cipher/DECRYPT_MODE secret user-id nonce)]
+    (try
+      (bytes->string
+        (.doFinal cipher data (int nonce-length)
+                  (- (alength data) nonce-length)))
+      (catch AEADBadTagException _
+        nil))))

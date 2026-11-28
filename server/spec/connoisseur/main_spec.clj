@@ -1,5 +1,6 @@
 (ns connoisseur.main-spec
-  (:require [c3kit.apron.log :as log]
+  (:require [c3kit.apron.app :as app]
+            [c3kit.apron.log :as log]
             [clojure.java.io :as io]
             [connoisseur.config :as config]
             [connoisseur.gta :as gta]
@@ -37,11 +38,11 @@
 (defn- run-server [f]
   (with-redefs [config/env              (build-env)
                 config/bucket-overrides {:dbname (str (database-file))}]
-    (let [stop (main/start)]
-      (try
-        (f)
-        (finally
-          (stop))))))
+    (app/start! main/services)
+    (try
+      (f)
+      (finally
+        (app/stop! main/services)))))
 
 (defn- ->url [path]
   (str "http://127.0.0.1:" *port* path))
