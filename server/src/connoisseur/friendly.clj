@@ -1,13 +1,21 @@
 (ns connoisseur.friendly
-  (:require [clojure.string :as str]
-            [connoisseur.config :as config]
+  (:require [connoisseur.config :as config]
             [jsonista.core :as json]
+            [malli.core :as m]
             [org.httpkit.client :as http]))
 
 (def timeout-ms 10000)
 
-(defn- read-language [language-tag]
-  (first (str/split (str language-tag) #"-")))
+(def Auth
+  [:map
+   [:id :int]
+   [:token :string]])
+
+(def User
+  [:map
+   [:id :int]
+   [:nickname :string]
+   [:avatar-url [:maybe :string]]])
 
 (defn- throw-unavailable [status]
   (throw (ex-info "Friendly is unavailable"
@@ -35,7 +43,15 @@
      :body    (json/write-value-as-string body)}))
 
 (defn- read-json [response]
-  (json/read-value (:body response) json/keyword-keys-object-mapper))
+  (try
+    (json/read-value (:body response) json/keyword-keys-object-mapper)
+    (catch Exception _
+      (throw-unavailable nil))))
+
+(defn- check-shape [shape value]
+  (if (m/validate shape value)
+    value
+    (throw-unavailable nil)))
 
 (defn- ->auth-headers [{:keys [id token]}]
   {"X-User-Id" (str id) "X-Token" token})
@@ -57,7 +73,7 @@
   (let [response (post-json! "/auth/login" {}
                    {:email email :code (parse-long code)})]
     (case (:status response)
-      200 (select-keys (read-json response) [:id :token])
+      200 (check-shape Auth (select-keys (read-json response) [:id :token]))
       403 nil
       (throw-unavailable (:status response)))))
 
@@ -70,7 +86,7 @@
    :avatar-url (some-> avatar ->avatar-url)})
 
 (defn ->locale [lang-tag]
-  (if (= "ru" (read-language lang-tag)) "ru" "en"))
+  (if (= "ru" (re-find #"^[a-z]+" (str lang-tag))) "ru" "en"))
 
 (defn request-code! [email locale]
   (let [{:keys [status]} (post-json! "/auth/email"
@@ -85,10 +101,16 @@
     (send-code! email code)))
 
 (defn find-self [auth]
-  (->user (:user (get-json! "/users/details2" auth))))
+  (->> (get-json! "/users/details2" auth)
+       :user
+       ->user
+       (check-shape User)))
 
 (defn list-friends [auth]
-  (mapv ->user (:friends (get-json! "/network/details" auth))))
+  (->> (get-json! "/network/details" auth)
+       :friends
+       (mapv ->user)
+       (check-shape [:sequential User])))
 
 (defn log-out! [auth]
   (let [{:keys [status]} (send-request!

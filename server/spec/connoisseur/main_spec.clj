@@ -2,6 +2,8 @@
   (:require [c3kit.apron.log :as log]
             [clojure.java.io :as io]
             [connoisseur.config :as config]
+            [connoisseur.gta :as gta]
+            [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.helpers.temp-dir :refer [with-temp-dir]]
             [connoisseur.main :as main]
             [jsonista.core :as j]
@@ -11,21 +13,23 @@
 
 (def ^:dynamic *dir*)
 (def ^:dynamic *port*)
+(def ^:dynamic *fake*)
 
 (defn- find-free-port []
   (with-open [socket (ServerSocket. 0)]
     (.getLocalPort socket)))
-
-(def sessions {"roman-secret"   2184
-               "niko-secret"    1
-               "dimitri-secret" 99})
 
 (def users {1    {:nickname "Niko Bellic" :friends [2184]}
             2184 {:nickname "Roman Bellic" :friends [1]}
             99   {:nickname "Dimitri Rascalov"}})
 
 (defn- build-env []
-  {:port *port* :bind "127.0.0.1" :sessions sessions :users users})
+  {:port         *port*
+   :bind         "127.0.0.1"
+   :friendly-url (fake/read-url *fake*)
+   :users        users})
+
+(def liberty-city-path (str "/recommendations/" gta/liberty-city-video))
 
 (defn- database-file []
   (io/file *dir* "connoisseur.db"))
@@ -39,17 +43,34 @@
         (finally
           (stop))))))
 
+(defn- ->url [path]
+  (str "http://127.0.0.1:" *port* path))
+
 (defn- request [method path secret]
   @(client/request {:method  method
-                    :url     (str "http://127.0.0.1:" *port* path)
+                    :url     (->url path)
                     :headers {"Authorization" (str "Bearer " secret)}}))
+
+(defn- post-json [path body]
+  @(client/request {:method  :post
+                    :url     (->url path)
+                    :headers {"Content-Type" "application/json"}
+                    :body    (j/write-value-as-string body)}))
+
+(defn- read-json [response]
+  (j/read-value (:body response) j/keyword-keys-object-mapper))
+
+(defn- log-in [account]
+  (post-json "/session/code" {:email (:email account)})
+  (let [code (:code (fake/read-mail *fake* (:email account)))]
+    (:secret (read-json (post-json "/session" {:email (:email account)
+                                               :code  code})))))
 
 (defn- request-status [method path secret]
   (:status (request method path secret)))
 
 (defn- read-recommender-ids [secret]
-  (->> (j/read-value (:body (request :get "/recommendations" secret))
-         j/keyword-keys-object-mapper)
+  (->> (read-json (request :get "/recommendations" secret))
        :recommendations
        (map :friendId)))
 
@@ -57,10 +78,16 @@
   (around [it]
     (with-temp-dir
       (fn [dir]
-        (binding [*dir*  dir
-                  *port* (find-free-port)]
-          (log/capture-logs
-            (it))))))
+        (fake/with-fake-friendly
+          (fn [fake]
+            (doseq [account [gta/niko-account gta/roman-account
+                             gta/dimitri-account]]
+              (fake/add-account! fake account))
+            (binding [*dir*  dir
+                      *port* (find-free-port)
+                      *fake* fake]
+              (log/capture-logs
+                (it))))))))
 
   (it "refuses a request without a known session secret"
     (run-server
@@ -72,14 +99,16 @@
 
   (it "answers 204 to DELETE when there is nothing to withdraw"
     (run-server
-      #(should= 204 (request-status :delete "/recommendations/LibertyCity"
-                      "roman-secret"))))
+      #(should= 204 (request-status :delete liberty-city-path
+                      (log-in gta/roman-account)))))
 
   (it "shows a recommendation to a friend but not to a stranger, after restart"
-    (run-server
-      #(should= 204 (request-status :put "/recommendations/LibertyCity"
-                      "roman-secret")))
-    (run-server
-      (fn []
-        (should= [2184] (read-recommender-ids "niko-secret"))
-        (should= [] (read-recommender-ids "dimitri-secret"))))))
+    (let [[niko-secret roman-secret dimitri-secret]
+          (run-server #(mapv log-in [gta/niko-account gta/roman-account
+                                     gta/dimitri-account]))]
+      (run-server
+        #(should= 204 (request-status :put liberty-city-path roman-secret)))
+      (run-server
+        (fn []
+          (should= [(:id gta/roman-account)] (read-recommender-ids niko-secret))
+          (should= [] (read-recommender-ids dimitri-secret)))))))

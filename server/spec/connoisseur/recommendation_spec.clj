@@ -1,29 +1,13 @@
 (ns connoisseur.recommendation-spec
   (:require [c3kit.bucket.spec-helperc :as helperc]
+            [connoisseur.gta :as gta]
             [connoisseur.recommendation :as recommendation]
             [connoisseur.schema.full :as full]
-            [speclj.core :refer [context describe it should=]])
-  (:import (java.time Instant)
-           (java.util Date)))
+            [speclj.core :refer [context describe it should=]]))
 
-(defn- ->date [iso-8601]
-  (Date/from (Instant/parse iso-8601)))
-
-(def morning (->date "2026-11-27T04:10:00Z"))
-(def noon (->date "2026-11-27T12:00:00Z"))
-(def evening (->date "2026-11-27T19:30:00Z"))
-
-(def roman-avatar "https://api.getfriend.ly/files/download/2184/abc")
-
-(def niko {:id 1 :nickname "Niko Bellic" :avatar-url nil})
-(def roman {:id 2184 :nickname "Roman Bellic" :avatar-url roman-avatar})
-(def jacob {:id 17 :nickname "Little Jacob" :avatar-url nil})
-(def dimitri {:id 99 :nickname "Dimitri Rascalov" :avatar-url nil})
-(def darko {:id 7 :nickname "Darko Brevic" :avatar-url nil})
-
-(def friendships {1    [roman jacob]
-                  2184 [niko]
-                  17   [niko]})
+(def friendships {1    [gta/roman-user gta/jacob-user]
+                  2184 [gta/niko-user]
+                  17   [gta/niko-user]})
 
 (def nothing-recommended
   {:status 200 :body {:friends [] :recommendations []}})
@@ -58,103 +42,107 @@
       (should= [] (find-by-users [1 2])))
 
     (it "finds no recommendations for no users"
-      (recommendation/recommend! 1 "LibertyCity" morning)
+      (recommendation/recommend! 1 gta/liberty-city-video gta/morning)
       (should= [] (find-by-users [])))
 
     (it "finds a recorded recommendation with its user, video and time"
-      (recommendation/recommend! 1 "LibertyCity" morning)
-      (should= [{:user-id 1 :video-id "LibertyCity" :recommended-at morning}]
+      (recommendation/recommend! 1 gta/liberty-city-video gta/morning)
+      (should= [{:user-id        1
+                 :video-id       gta/liberty-city-video
+                 :recommended-at gta/morning}]
         (find-by-users [1])))
 
     (it "finds only recommendations by the given users"
-      (recommendation/recommend! 1 "LibertyCity" morning)
-      (recommendation/recommend! 2 "BohanBridge" noon)
-      (recommendation/recommend! 3 "RomansCabs1" evening)
-      (should= ["LibertyCity" "RomansCabs1"]
+      (recommendation/recommend! 1 gta/liberty-city-video gta/morning)
+      (recommendation/recommend! 2 gta/bohan-bridge-video gta/noon)
+      (recommendation/recommend! 3 "RomansCabs1" gta/evening)
+      (should= [gta/liberty-city-video "RomansCabs1"]
         (sort (map :video-id (find-by-users [1 3])))))
 
     (it "keeps one recommendation with the first time when recorded again"
-      (recommendation/recommend! 1 "LibertyCity" morning)
-      (recommendation/recommend! 1 "LibertyCity" noon)
-      (should= [morning] (map :recommended-at (find-by-users [1]))))
+      (recommendation/recommend! 1 gta/liberty-city-video gta/morning)
+      (recommendation/recommend! 1 gta/liberty-city-video gta/noon)
+      (should= [gta/morning] (map :recommended-at (find-by-users [1]))))
 
     (it "finds recommendations newest first"
-      (recommendation/recommend! 2 "CluckinBell" morning)
-      (recommendation/recommend! 1 "BurgerShot1" evening)
-      (recommendation/recommend! 2 "ComradesBar" noon)
+      (recommendation/recommend! 2 "CluckinBell" gta/morning)
+      (recommendation/recommend! 1 "BurgerShot1" gta/evening)
+      (recommendation/recommend! 2 "ComradesBar" gta/noon)
       (should= ["BurgerShot1" "ComradesBar" "CluckinBell"]
         (map :video-id (find-by-users [1 2]))))
 
     (it "withdraws a recommendation"
-      (recommendation/recommend! 1 "LibertyCity" morning)
-      (recommendation/recommend! 1 "BohanBridge" noon)
-      (recommendation/withdraw! 1 "LibertyCity")
-      (should= ["BohanBridge"] (map :video-id (find-by-users [1]))))
+      (recommendation/recommend! 1 gta/liberty-city-video gta/morning)
+      (recommendation/recommend! 1 gta/bohan-bridge-video gta/noon)
+      (recommendation/withdraw! 1 gta/liberty-city-video)
+      (should= [gta/bohan-bridge-video] (map :video-id (find-by-users [1]))))
 
     (it "withdraws nothing when there is no recommendation"
-      (recommendation/withdraw! 1 "LibertyCity")
+      (recommendation/withdraw! 1 gta/liberty-city-video)
       (should= [] (find-by-users [1])))
 
     (it "withdraws only the given user's recommendation"
-      (recommendation/recommend! 1 "LibertyCity" morning)
-      (recommendation/recommend! 2 "LibertyCity" noon)
-      (recommendation/withdraw! 1 "LibertyCity")
+      (recommendation/recommend! 1 gta/liberty-city-video gta/morning)
+      (recommendation/recommend! 2 gta/liberty-city-video gta/noon)
+      (recommendation/withdraw! 1 gta/liberty-city-video)
       (should= [2] (map :user-id (find-by-users [1 2])))))
 
   (context "handlers"
     (it "lists nothing for a caller with no friends"
-      (should= nothing-recommended (list-for darko)))
+      (should= nothing-recommended (list-for gta/darko-user)))
 
     (it "shows a caller what a friend recommended, and when"
-      (should= {:status 204} (recommend "LibertyCity" roman morning))
+      (should= {:status 204}
+        (recommend gta/liberty-city-video gta/roman-user gta/morning))
       (should= {:status 200
-                :body   {:friends         [roman]
-                         :recommendations [{:video-id       "LibertyCity"
-                                            :friend-id      2184
-                                            :recommended-at morning}]}}
-        (list-for niko)))
+                :body   {:friends [gta/roman-user]
+                         :recommendations
+                         [{:video-id       gta/liberty-city-video
+                           :friend-id      2184
+                           :recommended-at gta/morning}]}}
+        (list-for gta/niko-user)))
 
     (it "withdraws the caller's recommendation"
-      (recommend "LibertyCity" roman morning)
-      (should= {:status 204} (withdraw "LibertyCity" roman))
-      (should= nothing-recommended (list-for niko)))
+      (recommend gta/liberty-city-video gta/roman-user gta/morning)
+      (should= {:status 204} (withdraw gta/liberty-city-video gta/roman-user))
+      (should= nothing-recommended (list-for gta/niko-user)))
 
     (it "answers 204 when there is nothing to withdraw"
-      (should= {:status 204} (withdraw "LibertyCity" roman)))
+      (should= {:status 204} (withdraw gta/liberty-city-video gta/roman-user)))
 
     (it "keeps the first time when a recommendation is repeated"
-      (recommend "LibertyCity" roman morning)
-      (recommend "LibertyCity" roman noon)
-      (should= [morning]
+      (recommend gta/liberty-city-video gta/roman-user gta/morning)
+      (recommend gta/liberty-city-video gta/roman-user gta/noon)
+      (should= [gta/morning]
         (map :recommended-at
-          (get-in (list-for niko) [:body :recommendations]))))
+          (get-in (list-for gta/niko-user) [:body :recommendations]))))
 
     (it "never lists the caller's own recommendations or a stranger's"
-      (recommend "LibertyCity" niko morning)
-      (recommend "BohanBridge" dimitri morning)
-      (should= nothing-recommended (list-for niko)))
+      (recommend gta/liberty-city-video gta/niko-user gta/morning)
+      (recommend gta/bohan-bridge-video gta/dimitri-user gta/morning)
+      (should= nothing-recommended (list-for gta/niko-user)))
 
     (it "never lets one user's withdrawal change another's recommendations"
-      (recommend "LibertyCity" niko morning)
-      (recommend "LibertyCity" jacob morning)
-      (withdraw "LibertyCity" jacob)
+      (recommend gta/liberty-city-video gta/niko-user gta/morning)
+      (recommend gta/liberty-city-video gta/jacob-user gta/morning)
+      (withdraw gta/liberty-city-video gta/jacob-user)
       (should= [1]
         (map :friend-id
-          (get-in (list-for roman) [:body :recommendations]))))
+          (get-in (list-for gta/roman-user) [:body :recommendations]))))
 
     (it "lists every recommendation by friends newest first, each friend once"
-      (recommend "CluckinBell" roman morning)
-      (recommend "BurgerShot1" jacob noon)
-      (recommend "ComradesBar" roman evening)
+      (recommend "CluckinBell" gta/roman-user gta/morning)
+      (recommend "BurgerShot1" gta/jacob-user gta/noon)
+      (recommend "ComradesBar" gta/roman-user gta/evening)
       (should= {:status 200
-                :body   {:friends         [roman jacob]
+                :body   {:friends         [gta/roman-user gta/jacob-user]
                          :recommendations [{:video-id       "ComradesBar"
                                             :friend-id      2184
-                                            :recommended-at evening}
+                                            :recommended-at gta/evening}
                                            {:video-id       "BurgerShot1"
                                             :friend-id      17
-                                            :recommended-at noon}
+                                            :recommended-at gta/noon}
                                            {:video-id       "CluckinBell"
                                             :friend-id      2184
-                                            :recommended-at morning}]}}
-        (list-for niko)))))
+                                            :recommended-at gta/morning}]}}
+        (list-for gta/niko-user)))))

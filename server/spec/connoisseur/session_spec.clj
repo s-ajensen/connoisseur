@@ -1,42 +1,206 @@
 (ns connoisseur.session-spec
-  (:require [connoisseur.session :as session]
-            [speclj.core :refer [context describe it should=]]))
+  (:require [c3kit.bucket.api :as db]
+            [c3kit.bucket.spec-helperc :as helperc]
+            [connoisseur.config :as config]
+            [connoisseur.friendly :as friendly]
+            [connoisseur.gta :as gta]
+            [connoisseur.helpers.fake-friendly :as fake]
+            [connoisseur.schema.full :as full]
+            [connoisseur.session :as session]
+            [speclj.core :refer [around context describe it
+                                 should-not-contain should=]])
+  (:import (clojure.lang ExceptionInfo)))
 
-(def user-ids-by-secret {"roman-secret" 2184 "niko-secret" 1})
+(def ^:dynamic *fake*)
+
+(def unavailable {:type :friendly/unavailable})
+(def unauthorized {:type :friendly/unauthorized})
 
 (defn- build-request [authorization]
   {:headers (cond-> {} authorization (assoc "authorization" authorization))})
 
-(defn- authenticate [authorization]
-  (session/authenticate user-ids-by-secret (build-request authorization)))
+(defn- ->bearer [secret]
+  (str "Bearer " secret))
 
 (defn- respond-with-user [request]
   {:status 200 :body (:user request)})
 
 (defn- call-wrapped [authorization]
-  (let [handler (session/wrap-authenticate respond-with-user)
-        request (build-request authorization)]
-    (handler (assoc-in request [:context :authenticate]
-               (partial session/authenticate user-ids-by-secret)))))
+  ((session/wrap-authenticate respond-with-user)
+   (build-request authorization)))
+
+(defn- read-thrown-data [f]
+  (try
+    (f)
+    nil
+    (catch ExceptionInfo e
+      (ex-data e))))
+
+(defn- with-fake-friendly [it]
+  (fake/with-fake-friendly
+    (fn [fake]
+      (binding [*fake* fake]
+        (fake/add-account! fake gta/niko-account)
+        (fake/add-account! fake gta/roman-account)
+        (fake/add-account! fake gta/paper-contact-account)
+        (with-redefs [config/env {:friendly-url (fake/read-url fake)}]
+          (it))))))
+
+(defn- request-code [email & {:keys [language]}]
+  (session/web-request-code
+    {:headers    (cond-> {} language (assoc "accept-language" language))
+     :parameters {:body {:email email}}}))
+
+(defn- read-mail [account]
+  (fake/read-mail *fake* (:email account)))
+
+(defn- read-mailed-code [account]
+  (request-code (:email account))
+  (:code (read-mail account)))
+
+(defn- dash [code]
+  (str (subs code 0 4) "-" (subs code 4)))
+
+(defn- start [account code]
+  (session/web-start {:parameters {:body {:email (:email account) :code code}}
+                      :context    {:now (constantly gta/morning)}}))
+
+(defn- log-in [account]
+  (get-in (start account (read-mailed-code account)) [:body :secret]))
+
+(defn- end [secret]
+  ((session/wrap-authenticate session/web-end)
+   (build-request (->bearer secret))))
+
+(defn- read-roman-avatar-url []
+  (gta/->avatar-url (fake/read-url *fake*) gta/roman-account))
 
 (describe "session"
-  (context "authenticate"
-    (it "refuses a request with no Authorization header"
-      (should= {:status 401} (authenticate nil)))
+  (helperc/with-schemas full/full-schema)
 
-    (it "refuses a request with another scheme"
-      (should= {:status 401} (authenticate "Basic roman-secret")))
+  (context "storage"
+    (it "finds no auth for a secret it never issued"
+      (should= nil (session/find-auth "unknown-secret")))
 
-    (it "refuses a secret it does not know"
-      (should= {:status 401} (authenticate "Bearer unknown-secret")))
+    (it "ends nothing when there is no session"
+      (should= nil (session/end! "unknown-secret")))
 
-    (it "authenticates the user whose session secret the request carries"
-      (should= {:user {:id 2184}} (authenticate "Bearer roman-secret"))))
+    (it "finds no auth once the session ends"
+      (let [secret (session/start! gta/niko-auth gta/morning)]
+        (session/end! secret)
+        (should= nil (session/find-auth secret))))
+
+    (it "finds the auth a session started with"
+      (should= gta/niko-auth
+        (session/find-auth (session/start! gta/niko-auth gta/morning))))
+
+    (it "keeps every session of one user"
+      (let [first-secret (session/start! gta/niko-auth gta/morning)
+            other-auth   (assoc gta/niko-auth :token "niko-second-token")
+            other-secret (session/start! other-auth gta/morning)]
+        (should= gta/niko-auth (session/find-auth first-secret))
+        (should= other-auth (session/find-auth other-secret))))
+
+    (it "stores the user id and start time, but not the secret or token"
+      (let [secret (session/start! gta/niko-auth gta/morning)
+            stored (db/ffind :session)]
+        (should= [(:id gta/niko-auth) gta/morning]
+          ((juxt :user-id :started-at) stored))
+        (should-not-contain secret (pr-str stored))
+        (should-not-contain (:token gta/niko-auth) (pr-str stored)))))
 
   (context "wrap-authenticate"
-    (it "answers with the refusal and never calls the handler"
-      (should= {:status 401} (call-wrapped "Bearer unknown-secret")))
+    (it "refuses a request with no Authorization header"
+      (should= {:status 401} (call-wrapped nil)))
 
-    (it "hands the authenticated user to the handler"
-      (should= {:status 200 :body {:id 2184}}
-        (call-wrapped "Bearer roman-secret")))))
+    (it "refuses a request with another scheme"
+      (let [secret (session/start! gta/niko-auth gta/morning)]
+        (should= {:status 401} (call-wrapped (str "Basic " secret)))))
+
+    (it "refuses a secret it does not know"
+      (should= {:status 401} (call-wrapped (->bearer "unknown-secret"))))
+
+    (it "refuses a session stored under another user id"
+      (let [secret (session/start! gta/niko-auth gta/morning)]
+        (db/tx (assoc (db/ffind :session) :user-id (:id gta/roman-user)))
+        (should= {:status 401} (call-wrapped (->bearer secret)))))
+
+    (it "hands the caller's auth to the handler"
+      (let [secret (session/start! gta/niko-auth gta/morning)]
+        (should= {:status 200 :body gta/niko-auth}
+          (call-wrapped (->bearer secret))))))
+
+  (context "handlers"
+    (around [it]
+      (with-fake-friendly it))
+
+    (context "web-request-code"
+      (it "answers 404 for an address Friendly does not know"
+        (should= {:status 404} (request-code (:email gta/dimitri-account))))
+
+      (it "has Friendly mail a code in English when no language is asked"
+        (should= {:status 204} (request-code (:email gta/niko-account)))
+        (should= "en" (:locale (read-mail gta/niko-account))))
+
+      (it "has Friendly mail the code in the first language the request asks"
+        (request-code (:email gta/niko-account)
+          :language "ru-RU,ru;q=0.9,en;q=0.8")
+        (should= "ru" (:locale (read-mail gta/niko-account)))
+        (request-code (:email gta/niko-account) :language "de;q=0.9, ru")
+        (should= "en" (:locale (read-mail gta/niko-account)))))
+
+    (context "web-start"
+      (it "throws unavailable and starts nothing when Friendly is unavailable"
+        (let [code (read-mailed-code gta/niko-account)]
+          (fake/fail-requests! *fake* 503)
+          (should= (assoc unavailable :status 503)
+            (read-thrown-data #(start gta/niko-account code)))
+          (should= [] (db/find :session))))
+
+      (it "throws unavailable, starts nothing and logs out a malformed user"
+        (let [code (read-mailed-code gta/paper-contact-account)]
+          (should= unavailable
+            (read-thrown-data #(start gta/paper-contact-account code)))
+          (should= [] (db/find :session))
+          (should= []
+            (fake/list-tokens *fake* (:id gta/paper-contact-account)))))
+
+      (it "answers 403 for a code Friendly did not mail"
+        (should= {:status 403} (start gta/niko-account "12345678"))
+        (should= [] (db/find :session)))
+
+      (it "starts a session for the mailed code, answering secret and user"
+        (let [code                  (read-mailed-code gta/roman-account)
+              {:keys [status body]} (start gta/roman-account code)]
+          (should= 201 status)
+          (should= (assoc gta/roman-user :avatar-url (read-roman-avatar-url))
+            (:user body))
+          (should= (:id gta/roman-user)
+            (:id (session/find-auth (:secret body))))))
+
+      (it "accepts the mailed code with a dash after its fourth digit"
+        (let [code (dash (read-mailed-code gta/niko-account))]
+          (should= 201 (:status (start gta/niko-account code)))))
+
+      (it "keeps the first session when the user logs in again"
+        (let [first-secret (log-in gta/niko-account)
+              other-secret (log-in gta/niko-account)]
+          (should= (:id gta/niko-user) (:id (session/find-auth first-secret)))
+          (should= (:id gta/niko-user)
+            (:id (session/find-auth other-secret))))))
+
+    (context "web-end"
+      (it "throws unavailable and keeps the session when Friendly is down"
+        (let [secret (log-in gta/niko-account)]
+          (fake/fail-requests! *fake* 503)
+          (should= (assoc unavailable :status 503)
+            (read-thrown-data #(end secret)))
+          (should= (:id gta/niko-user) (:id (session/find-auth secret)))))
+
+      (it "logs the token out of Friendly and ends the session"
+        (let [secret (log-in gta/niko-account)
+              auth   (session/find-auth secret)]
+          (should= {:status 204} (end secret))
+          (should= unauthorized
+            (read-thrown-data #(friendly/find-self auth)))
+          (should= {:status 401} (call-wrapped (->bearer secret))))))))

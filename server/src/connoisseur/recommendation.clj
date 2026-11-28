@@ -1,6 +1,7 @@
 (ns connoisseur.recommendation
   (:require [c3kit.bucket.api :as db]
-            [connoisseur.friend :as friend]))
+            [connoisseur.friend :as friend]
+            [connoisseur.response :as response]))
 
 (def VideoPath
   [:map [:video-id [:re #"^[A-Za-z0-9_-]{11}$"]]])
@@ -58,15 +59,14 @@
   (let [friends-of (read-context request :friends-of)
         friends    (friends-of (:user request))
         found      (find-by-users (map :id friends))]
-    {:status 200
-     :body   {:friends         (select-recommenders friends found)
-              :recommendations (map ->listed found)}}))
+    (response/ok {:friends         (select-recommenders friends found)
+                  :recommendations (map ->listed found)})))
 
 (defn web-recommend [request]
   (let [now (read-context request :now)]
     (recommend! (read-user-id request) (read-video-id request) (now))
-    {:status 204}))
+    (response/no-content)))
 
 (defn web-withdraw [request]
   (withdraw! (read-user-id request) (read-video-id request))
-  {:status 204})
+  (response/no-content))

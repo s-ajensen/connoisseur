@@ -1,43 +1,60 @@
 (ns connoisseur.web-spec
-  (:require [c3kit.bucket.spec-helperc :as helperc]
+  (:require [c3kit.bucket.api :as db]
+            [c3kit.bucket.spec-helperc :as helperc]
+            [connoisseur.config :as config]
+            [connoisseur.gta :as gta]
+            [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.schema.full :as full]
+            [connoisseur.session :as session]
             [connoisseur.web :as web]
             [jsonista.core :as j]
             [speclj.core :refer [around describe it should-contain
-                                 should-start-with should=]])
-  (:import (java.time Instant)
-           (java.util Date)))
+                                 should-not-contain should-start-with
+                                 should=]])
+  (:import (java.io ByteArrayInputStream)))
 
-(def roman-avatar "https://api.getfriend.ly/files/download/2184/abc")
-
-(def niko {:id 1 :nickname "Niko Bellic" :avatar-url nil})
-(def roman {:id 2184 :nickname "Roman Bellic" :avatar-url roman-avatar})
-(def jacob {:id 17 :nickname "Little Jacob" :avatar-url nil})
-(def paper-contact {:id 5 :avatar-url nil})
-(def karen {:id 6})
-
-(def friendships {1    [roman jacob]
-                  2184 [niko]
-                  17   [niko]
-                  6    [paper-contact]})
+(def friendships {1    [gta/roman-user gta/jacob-user]
+                  2184 [gta/niko-user]
+                  17   [gta/niko-user]
+                  6    [gta/paper-contact-user]})
 
 (def ^:dynamic *handler*)
 (def ^:dynamic *clock*)
-
-(defn- ->date [iso-8601]
-  (Date/from (Instant/parse iso-8601)))
-
-(defn- authenticate [request]
-  (if-let [id (get-in request [:headers "x-test-user"])]
-    {:user {:id (parse-long id)}}
-    {:status 401}))
+(def ^:dynamic *fake*)
 
 (defn- friends-of [{:keys [id]}]
   (get friendships id []))
 
-(defn- request [method uri & {:keys [user]}]
-  (*handler* (cond-> {:request-method method :uri uri :headers {}}
-               user (assoc-in [:headers "x-test-user"] (str (:id user))))))
+(defn- start-session [user]
+  (session/start! {:id (:id user) :token "unused-token"} @*clock*))
+
+(defn- ->bearer [secret]
+  {"authorization" (str "Bearer " secret)})
+
+(defn- request [method uri & {:keys [user secret]}]
+  (let [secret (or secret (some-> user start-session))]
+    (*handler* {:request-method method
+                :uri            uri
+                :headers        (if secret (->bearer secret) {})})))
+
+(defn- post-bytes [uri ^bytes body]
+  (*handler* {:request-method :post
+              :uri            uri
+              :headers        {"content-type" "application/json"}
+              :body           (ByteArrayInputStream. body)}))
+
+(defn- post-json [uri body]
+  (post-bytes uri (j/write-value-as-bytes body)))
+
+(defn- request-code [email]
+  (post-json "/session/code" {:email email}))
+
+(defn- log-in [email code]
+  (post-json "/session" {:email email :code code}))
+
+(defn- read-mailed-code [account]
+  (request-code (:email account))
+  (:code (fake/read-mail *fake* (:email account))))
 
 (defn- recommend [video-id user]
   (request :put (str "/recommendations/" video-id) :user user))
@@ -51,77 +68,150 @@
 (defn- read-content-type [response]
   (get-in response [:headers "Content-Type"]))
 
+(defn- with-fake-friendly [it]
+  (fake/with-fake-friendly
+    (fn [fake]
+      (fake/add-account! fake gta/niko-account)
+      (fake/add-account! fake gta/paper-contact-account)
+      (binding [*fake* fake]
+        (with-redefs [config/env {:friendly-url (fake/read-url fake)}]
+          (it))))))
+
 (describe "web"
   (helperc/with-schemas full/full-schema)
 
   (around [it]
-    (binding [*clock*   (atom (->date "2026-11-27T04:10:00Z"))
-              *handler* (web/handler {:authenticate authenticate
-                                      :friends-of   friends-of
-                                      :now          #(deref *clock*)})]
-      (it)))
+    (binding [*clock*   (atom gta/morning)
+              *handler* (web/handler {:friends-of friends-of
+                                      :now        #(deref *clock*)})]
+      (with-fake-friendly it)))
 
   (it "answers 404 for an unknown path"
     (should= 404 (:status (request :get "/nowhere"))))
 
   (it "answers 405 for a known path with the wrong method"
     (should= 405 (:status (request :post "/recommendations")))
-    (should= 405 (:status (request :get "/recommendations/LibertyCity"))))
+    (should= 405 (:status (request :get "/recommendations/LibertyCity")))
+    (should= 405 (:status (request :get "/session"))))
 
   (it "answers 401 when the caller is not authenticated"
     (should= 401 (:status (request :get "/recommendations")))
-    (should= 401 (:status (recommend "LibertyCity" nil)))
-    (should= 401 (:status (withdraw "LibertyCity" nil))))
+    (should= 401 (:status (recommend gta/liberty-city-video nil)))
+    (should= 401 (:status (withdraw gta/liberty-city-video nil)))
+    (should= 401 (:status (request :delete "/session"))))
+
+  (it "answers 401 for a secret it does not know"
+    (should= 401 (:status (request :get "/recommendations"
+                            :secret "unknown-secret"))))
 
   (it "answers 401 before it checks the video id"
     (should= 401 (:status (recommend "short" nil)))
     (should= 401 (:status (withdraw "short" nil))))
 
   (it "answers 400 for a video id that is not 11 characters of [A-Za-z0-9_-]"
-    (should= 400 (:status (recommend "LibertyCityX" niko)))
-    (should= 400 (:status (recommend "LibertyCit%21" niko)))
-    (should= 400 (:status (recommend "aLibertyCity" niko)))
-    (should= 400 (:status (withdraw "LibertyCit." niko))))
+    (should= 400 (:status (recommend "LibertyCityX" gta/niko-user)))
+    (should= 400 (:status (recommend "LibertyCit%21" gta/niko-user)))
+    (should= 400 (:status (recommend "aLibertyCity" gta/niko-user)))
+    (should= 400 (:status (withdraw "LibertyCit." gta/niko-user))))
 
   (it "explains a malformed video id in JSON, echoing only the path"
-    (let [response (recommend "short" niko)
+    (let [response (recommend "short" gta/niko-user)
           body     (read-json response)]
       (should= 400 (:status response))
       (should-start-with "application/json" (read-content-type response))
       (should= {:videoId "short"} (:value body))
       (should-contain :videoId (:humanized body))))
 
+  (it "answers 400 for a body that is not JSON"
+    (should= 400 (:status (post-bytes "/session/code" (.getBytes "{email")))))
+
+  (it "answers 400 for an email without @ or ., too long, or not a string"
+    (let [long-email (str (apply str (repeat 2028 "n"))
+                       "@liberty-city.example")]
+      (doseq [email ["niko.liberty-city.example" "niko@liberty-city"
+                     long-email 7 nil]]
+        (should= 400 (:status (request-code email)))
+        (should= 400 (:status (log-in email "12345678"))))))
+
+  (it "answers 400 for a code that is not eight digits, or dashed elsewhere"
+    (doseq [code ["1234567" "123456789" "1234-567" "123-45678" "12345-678"
+                  "1234--5678" "abcdefgh" "1234 5678" "12345678\n" 12345678
+                  nil]]
+      (should= 400 (:status (log-in (:email gta/niko-account) code)))))
+
+  (it "answers 400 without echoing the email or code it was sent"
+    (let [body (slurp (:body (log-in "niko-at-liberty-city" "12345678")))]
+      (should-not-contain "12345678" body)
+      (should-not-contain "niko-at-liberty-city" body)))
+
+  (it "answers 404 for an email Friendly does not know"
+    (should= 404 (:status (request-code (:email gta/dimitri-account)))))
+
+  (it "answers 403 for a code Friendly did not mail"
+    (should= 403 (:status (log-in (:email gta/niko-account) "12345678"))))
+
+  (it "answers 502 when Friendly is unavailable"
+    (let [code   (read-mailed-code gta/niko-account)
+          secret (start-session gta/niko-user)]
+      (fake/fail-requests! *fake* 503)
+      (should= 502 (:status (request-code (:email gta/niko-account))))
+      (should= 502 (:status (log-in (:email gta/niko-account) code)))
+      (should= 502 (:status (request :delete "/session" :secret secret)))))
+
+  (it "answers 502, stores nothing and logs out when the user is malformed"
+    (let [code     (read-mailed-code gta/paper-contact-account)
+          response (log-in (:email gta/paper-contact-account) code)]
+      (should= 502 (:status response))
+      (should= [] (db/find :session))
+      (should= [] (fake/list-tokens *fake* (:id gta/paper-contact-account)))))
+
+  (it "answers 204 to a code request"
+    (should= 204 (:status (request-code (:email gta/niko-account)))))
+
+  (it "writes the login as JSON with camelCase keys"
+    (let [response (log-in (:email gta/niko-account)
+                     (read-mailed-code gta/niko-account))
+          body     (read-json response)]
+      (should= 201 (:status response))
+      (should-start-with "application/json" (read-content-type response))
+      (should= gta/niko-json (:user body))
+      (should= 200 (:status (request :get "/recommendations"
+                              :secret (:secret body))))))
+
+  (it "answers 204 to logging out and refuses the secret afterwards"
+    (let [code   (read-mailed-code gta/niko-account)
+          secret (:secret (read-json (log-in (:email gta/niko-account) code)))]
+      (should= 204 (:status (request :delete "/session" :secret secret)))
+      (should= 401 (:status (request :get "/recommendations"
+                              :secret secret)))))
+
   (it "answers 204 to recommending and withdrawing"
-    (should= 204 (:status (recommend "LibertyCity" roman)))
-    (should= 204 (:status (withdraw "LibertyCity" roman))))
+    (should= 204 (:status (recommend gta/liberty-city-video gta/roman-user)))
+    (should= 204 (:status (withdraw gta/liberty-city-video gta/roman-user))))
 
   (it "writes the listing as JSON with camelCase keys and ISO-8601 times"
-    (recommend "LibertyCity" roman)
-    (reset! *clock* (->date "2026-11-27T12:00:00.250Z"))
-    (recommend "BohanBridge" jacob)
-    (let [response (request :get "/recommendations" :user niko)]
+    (recommend gta/liberty-city-video gta/roman-user)
+    (reset! *clock* gta/noon)
+    (recommend gta/bohan-bridge-video gta/jacob-user)
+    (let [response (request :get "/recommendations" :user gta/niko-user)]
       (should= 200 (:status response))
       (should-start-with "application/json" (read-content-type response))
-      (should= {:friends         [{:id        2184
-                                   :nickname  "Roman Bellic"
-                                   :avatarUrl roman-avatar}
-                                  {:id        17
-                                   :nickname  "Little Jacob"
-                                   :avatarUrl nil}]
-                :recommendations [{:videoId       "BohanBridge"
+      (should= {:friends         [gta/roman-json gta/jacob-json]
+                :recommendations [{:videoId       gta/bohan-bridge-video
                                    :friendId      17
                                    :recommendedAt "2026-11-27T12:00:00.250Z"}
-                                  {:videoId       "LibertyCity"
+                                  {:videoId       gta/liberty-city-video
                                    :friendId      2184
                                    :recommendedAt "2026-11-27T04:10:00Z"}]}
         (read-json response))))
 
   (it "writes avatar addresses without escaping their slashes"
-    (recommend "LibertyCity" roman)
-    (should-contain (str "\"" roman-avatar "\"")
+    (recommend gta/liberty-city-video gta/roman-user)
+    (should-contain (str "\"" (:avatar-url gta/roman-user) "\"")
       (slurp (:body (request :get "/recommendations"
-                      :user niko)))))
+                      :user gta/niko-user)))))
 
   (it "answers 500 when the listing does not match its declared shape"
-    (recommend "LibertyCity" paper-contact)
-    (should= 500 (:status (request :get "/recommendations" :user karen)))))
+    (recommend gta/liberty-city-video gta/paper-contact-user)
+    (should= 500
+      (:status (request :get "/recommendations" :user gta/karen-user)))))

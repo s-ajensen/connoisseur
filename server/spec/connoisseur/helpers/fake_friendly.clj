@@ -158,12 +158,15 @@
   (-> (select-keys request [:request-method :uri :headers :body])
       (update :body #(some-> % slurp))))
 
+(defn- find-answer [state request]
+  (get-in @state [:answers [(:request-method request) (:uri request)]]))
+
 (defn- answer [state request]
   (let [request (record-request request)]
     (swap! state update :requests conj request)
     (if-let [status (:failure @state)]
       {:status status}
-      (route state request))))
+      (or (find-answer state request) (route state request)))))
 
 (defn- start-server [state]
   (http/run-server (partial answer state)
@@ -189,11 +192,18 @@
 (defn revoke! [fake authorization]
   (revoke-token! (:state fake) (:token authorization)))
 
+(defn list-tokens [fake id]
+  (keep (fn [[token owner]] (when (= id owner) token))
+    (:tokens @(:state fake))))
+
 (defn read-requests [fake]
   (:requests @(:state fake)))
 
 (defn fail-requests! [fake status]
   (swap! (:state fake) assoc :failure status))
+
+(defn answer-with! [fake method uri response]
+  (swap! (:state fake) assoc-in [:answers [method uri]] response))
 
 (defn with-fake-friendly [f]
   (let [state  (atom {:accounts {} :friendships [] :mail {} :requests []})

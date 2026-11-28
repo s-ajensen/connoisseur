@@ -6,6 +6,7 @@
             [clojure.java.io :as io]
             [connoisseur.helpers.temp-dir :refer [with-temp-dir]]
             [connoisseur.migrations.20261126-recommendation :as recommendation]
+            [connoisseur.migrations.20261127-session :as session]
             [speclj.core :refer [around describe it should should-not]]))
 
 (defn- sqlite-config [dir]
@@ -14,8 +15,8 @@
    :dbtype  "sqlite"
    :dbname  (str (io/file dir "connoisseur.db"))})
 
-(defn- recommendation-table-exists? []
-  (jdbc/table-exists? @db/impl "recommendation"))
+(defn- table-exists? [table]
+  (jdbc/table-exists? @db/impl table))
 
 (describe "migration"
   (around [it]
@@ -27,9 +28,18 @@
 
   (it "creates the recommendation table on the way up"
     (recommendation/up)
-    (should (recommendation-table-exists?)))
+    (should (table-exists? "recommendation")))
 
   (it "drops the recommendation table on the way down"
     (recommendation/up)
     (recommendation/down)
-    (should-not (recommendation-table-exists?))))
+    (should-not (table-exists? "recommendation")))
+
+  (it "creates the session table on the way up"
+    (session/up)
+    (should (table-exists? "session")))
+
+  (it "drops the session table on the way down"
+    (session/up)
+    (session/down)
+    (should-not (table-exists? "session"))))

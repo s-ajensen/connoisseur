@@ -6,16 +6,14 @@
             [c3kit.bucket.migration :as migration]
             [connoisseur.config :as config]
             [connoisseur.friend :as friend]
-            [connoisseur.session :as session]
             [connoisseur.web :as web]
             [org.httpkit.server :as http]))
 
 (def services [db/service migration/service])
 
 (defn- build-context [config]
-  {:authenticate (partial session/authenticate (:sessions config))
-   :friends-of   (partial friend/list-friends (:users config))
-   :now          time/now})
+  {:friends-of (partial friend/list-friends (:users config))
+   :now        time/now})
 
 (defn- build-server-options [config]
   {:port                 (:port config)

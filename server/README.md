@@ -21,7 +21,6 @@ The config keys:
 
 - `:port` — the port the server listens on.
 - `:bind` — the address to listen on.
-- `:sessions` — a map from session secret to Friendly user id.
 - `:users` — a map from Friendly user id to `:nickname`, `:avatar-url` and
   `:friends`, a list of user ids.
 
@@ -47,30 +46,39 @@ clojure -M:migrate help     # show every command
 
 ## Walk-through
 
-With the server running in development, Roman recommends a video:
+With the server running in development, ask Friendly to email you a login
+code:
 
 ```sh
-curl -i -X PUT -H "Authorization: Bearer roman-example-secret" \
-  http://127.0.0.1:3200/recommendations/LibertyCity
+curl -i -X POST -H "Content-Type: application/json" \
+  -d '{"email": "<your email>"}' \
+  http://127.0.0.1:3200/session/code
 ```
 
-Little Jacob is Roman's friend, so Little Jacob sees it:
+Log in with the code. The answer holds your session secret:
 
 ```sh
-curl -H "Authorization: Bearer jacob-example-secret" \
-  http://127.0.0.1:3200/recommendations
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"email": "<your email>", "code": "<code>"}' \
+  http://127.0.0.1:3200/session
 ```
 
 ```json
-{"friends":[{"id":2184,"nickname":"Roman Bellic","avatarUrl":"https://api.getfriend.ly/files/download/2184/abc"}],
- "recommendations":[{"videoId":"LibertyCity","friendId":2184,"recommendedAt":"2026-11-27T04:44:48.767Z"}]}
+{"secret":"<secret>","user":{"id":<your id>,"nickname":"<your nickname>","avatarUrl":"<avatar address or null>"}}
 ```
 
-Real Badman is Little Jacob's friend but not Roman's, so Real Badman sees
-nothing:
+Recommend a video:
 
 ```sh
-curl -H "Authorization: Bearer badman-example-secret" \
+curl -i -X PUT -H "Authorization: Bearer <secret>" \
+  http://127.0.0.1:3200/recommendations/LibertyCity
+```
+
+List what your friends recommended. Friends come from `:users`, so this stays
+empty until `:users` lists yours:
+
+```sh
+curl -H "Authorization: Bearer <secret>" \
   http://127.0.0.1:3200/recommendations
 ```
 
@@ -78,9 +86,16 @@ curl -H "Authorization: Bearer badman-example-secret" \
 {"friends":[],"recommendations":[]}
 ```
 
-Roman withdraws the recommendation:
+Withdraw the recommendation:
 
 ```sh
-curl -i -X DELETE -H "Authorization: Bearer roman-example-secret" \
+curl -i -X DELETE -H "Authorization: Bearer <secret>" \
   http://127.0.0.1:3200/recommendations/LibertyCity
+```
+
+Log out:
+
+```sh
+curl -i -X DELETE -H "Authorization: Bearer <secret>" \
+  http://127.0.0.1:3200/session
 ```

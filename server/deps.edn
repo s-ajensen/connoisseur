@@ -3,6 +3,7 @@
         http-kit/http-kit {:mvn/version "2.8.1"}
         metosin/reitit-ring {:mvn/version "0.11.0"}
         metosin/reitit-malli {:mvn/version "0.11.0"}
+        metosin/malli {:mvn/version "0.20.1"}
         metosin/muuntaja {:mvn/version "0.6.12"}
         metosin/jsonista {:mvn/version "1.0.1"}
         com.cleancoders.c3kit/apron {:mvn/version "3.0.1"}
