@@ -1,6 +1,6 @@
 (ns connoisseur.gta
   (:require [clojure.set :as set]
-            [clojure.string :as str])
+            [connoisseur.config :as config])
   (:import (java.time Instant)
            (java.util Date)))
 
@@ -14,26 +14,19 @@
 (def liberty-city-video "LibertyCity")
 (def bohan-bridge-video "BohanBridge")
 
-(def production-url "https://api.getfriend.ly")
-
-(defn- ->auth [{:keys [id email]}]
-  {:id id :token (str (first (str/split email #"@")) "-friendly-token")})
-
-(defn ->avatar-url [friendly-url {{:keys [id access-hash]} :avatar}]
-  (str friendly-url "/files/download/" id "/" access-hash))
-
-(defn- ->user [account]
+(defn ->user [{:keys [avatar] :as account}]
   (assoc (select-keys account [:id :nickname])
-    :avatar-url (when (:avatar account)
-                  (->avatar-url production-url account))))
+    :avatar-url (when avatar
+                  (str (:friendly-url config/env) "/files/download/"
+                    (:id avatar) "/" (:access-hash avatar)))))
 
-(defn- ->json [account]
+(defn ->json [account]
   (set/rename-keys (->user account) {:avatar-url :avatarUrl}))
 
 (def niko-account {:email    "niko@liberty-city.example"
                    :id       1
                    :nickname "Niko Bellic"})
-(def niko-auth (->auth niko-account))
+(def niko-auth {:id (:id niko-account) :token "niko-friendly-token"})
 (def niko-user (->user niko-account))
 (def niko-json (->json niko-account))
 
@@ -42,7 +35,6 @@
                     :nickname "Roman Bellic"
                     :avatar   {:id 724 :access-hash "roman-avatar-hash"}})
 (def roman-user (->user roman-account))
-(def roman-json (->json roman-account))
 
 (def jacob-account {:email    "jacob@liberty-city.example"
                     :id       17

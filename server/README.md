@@ -21,8 +21,6 @@ The config keys:
 
 - `:port` — the port the server listens on.
 - `:bind` — the address to listen on.
-- `:users` — a map from Friendly user id to `:nickname`, `:avatar-url` and
-  `:friends`, a list of user ids.
 
 On a machine with little memory, cap the heap:
 
@@ -44,9 +42,9 @@ clojure -M:migrate preview  # show what would run without applying it
 clojure -M:migrate help     # show every command
 ```
 
-## Walk-through
+## Examples
 
-With the server running in development, ask Friendly to email you a login
+Ask Friendly to email you a login
 code:
 
 ```sh
@@ -74,8 +72,7 @@ curl -i -X PUT -H "Authorization: Bearer <secret>" \
   http://127.0.0.1:3200/recommendations/LibertyCity
 ```
 
-List what your friends recommended. Friends come from `:users`, so this stays
-empty until `:users` lists yours:
+List what your friends on Friendly recommended:
 
 ```sh
 curl -H "Authorization: Bearer <secret>" \

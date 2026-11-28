@@ -1,5 +1,6 @@
 (ns connoisseur.web-spec
-  (:require [c3kit.bucket.api :as db]
+  (:require [c3kit.apron.time :as time]
+            [c3kit.bucket.api :as db]
             [c3kit.bucket.spec-helperc :as helperc]
             [connoisseur.config :as config]
             [connoisseur.gta :as gta]
@@ -13,35 +14,25 @@
                                  should=]])
   (:import (java.io ByteArrayInputStream)))
 
-(def friendships {1    [gta/roman-user gta/jacob-user]
-                  2184 [gta/niko-user]
-                  17   [gta/niko-user]
-                  6    [gta/paper-contact-user]})
-
-(def ^:dynamic *handler*)
-(def ^:dynamic *clock*)
 (def ^:dynamic *fake*)
 
-(defn- friends-of [{:keys [id]}]
-  (get friendships id []))
-
 (defn- start-session [user]
-  (session/start! {:id (:id user) :token "unused-token"} @*clock*))
+  (session/start! (fake/authorize! *fake* (:id user)) (time/now)))
 
 (defn- ->bearer [secret]
   {"authorization" (str "Bearer " secret)})
 
 (defn- request [method uri & {:keys [user secret]}]
   (let [secret (or secret (some-> user start-session))]
-    (*handler* {:request-method method
-                :uri            uri
-                :headers        (if secret (->bearer secret) {})})))
+    (web/handler {:request-method method
+                  :uri            uri
+                  :headers        (if secret (->bearer secret) {})})))
 
 (defn- post-bytes [uri ^bytes body]
-  (*handler* {:request-method :post
-              :uri            uri
-              :headers        {"content-type" "application/json"}
-              :body           (ByteArrayInputStream. body)}))
+  (web/handler {:request-method :post
+                :uri            uri
+                :headers        {"content-type" "application/json"}
+                :body           (ByteArrayInputStream. body)}))
 
 (defn- post-json [uri body]
   (post-bytes uri (j/write-value-as-bytes body)))
@@ -68,12 +59,18 @@
 (defn- read-content-type [response]
   (get-in response [:headers "Content-Type"]))
 
+(defn- befriend [account other]
+  (fake/befriend! *fake* (:id account) (:id other)))
+
 (defn- with-fake-friendly [it]
   (fake/with-fake-friendly
     (fn [fake]
-      (fake/add-account! fake gta/niko-account)
-      (fake/add-account! fake gta/paper-contact-account)
+      (doseq [account [gta/niko-account gta/roman-account gta/jacob-account
+                       gta/paper-contact-account]]
+        (fake/add-account! fake account))
       (binding [*fake* fake]
+        (befriend gta/niko-account gta/roman-account)
+        (befriend gta/niko-account gta/jacob-account)
         (with-redefs [config/env {:friendly-url (fake/read-url fake)}]
           (it))))))
 
@@ -81,9 +78,7 @@
   (helperc/with-schemas full/full-schema)
 
   (around [it]
-    (binding [*clock*   (atom gta/morning)
-              *handler* (web/handler {:friends-of friends-of
-                                      :now        #(deref *clock*)})]
+    (with-redefs [time/now (constantly gta/morning)]
       (with-fake-friendly it)))
 
   (it "answers 404 for an unknown path"
@@ -103,6 +98,13 @@
   (it "answers 401 for a secret it does not know"
     (should= 401 (:status (request :get "/recommendations"
                             :secret "unknown-secret"))))
+
+  (it "answers 401 and ends the session when Friendly rejects its token"
+    (let [auth   (fake/authorize! *fake* (:id gta/niko-account))
+          secret (session/start! auth (time/now))]
+      (fake/revoke! *fake* auth)
+      (should= 401 (:status (request :get "/recommendations" :secret secret)))
+      (should= [] (db/find :session))))
 
   (it "answers 401 before it checks the video id"
     (should= 401 (:status (recommend "short" nil)))
@@ -158,6 +160,18 @@
       (should= 502 (:status (log-in (:email gta/niko-account) code)))
       (should= 502 (:status (request :delete "/session" :secret secret)))))
 
+  (it "answers 502 to the listing and keeps the session when Friendly is down"
+    (let [secret (start-session gta/niko-user)]
+      (fake/fail-requests! *fake* 503)
+      (should= 502 (:status (request :get "/recommendations" :secret secret)))
+      (should= (:id gta/niko-user) (:id (session/find-auth secret)))))
+
+  (it "answers 502 to a listing with a friend who has no nickname"
+    (befriend gta/karen-account gta/paper-contact-account)
+    (recommend gta/liberty-city-video gta/paper-contact-user)
+    (should= 502
+      (:status (request :get "/recommendations" :user gta/karen-user))))
+
   (it "answers 502, stores nothing and logs out when the user is malformed"
     (let [code     (read-mailed-code gta/paper-contact-account)
           response (log-in (:email gta/paper-contact-account) code)]
@@ -191,12 +205,13 @@
 
   (it "writes the listing as JSON with camelCase keys and ISO-8601 times"
     (recommend gta/liberty-city-video gta/roman-user)
-    (reset! *clock* gta/noon)
-    (recommend gta/bohan-bridge-video gta/jacob-user)
+    (with-redefs [time/now (constantly gta/noon)]
+      (recommend gta/bohan-bridge-video gta/jacob-user))
     (let [response (request :get "/recommendations" :user gta/niko-user)]
       (should= 200 (:status response))
       (should-start-with "application/json" (read-content-type response))
-      (should= {:friends         [gta/roman-json gta/jacob-json]
+      (should= {:friends         [(gta/->json gta/roman-account)
+                                  gta/jacob-json]
                 :recommendations [{:videoId       gta/bohan-bridge-video
                                    :friendId      17
                                    :recommendedAt "2026-11-27T12:00:00.250Z"}
@@ -207,11 +222,6 @@
 
   (it "writes avatar addresses without escaping their slashes"
     (recommend gta/liberty-city-video gta/roman-user)
-    (should-contain (str "\"" (:avatar-url gta/roman-user) "\"")
+    (should-contain (str "\"" (:avatar-url (gta/->user gta/roman-account)) "\"")
       (slurp (:body (request :get "/recommendations"
-                      :user gta/niko-user)))))
-
-  (it "answers 500 when the listing does not match its declared shape"
-    (recommend gta/liberty-city-video gta/paper-contact-user)
-    (should= 500
-      (:status (request :get "/recommendations" :user gta/karen-user)))))
+                      :user gta/niko-user))))))

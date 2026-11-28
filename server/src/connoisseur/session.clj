@@ -1,9 +1,11 @@
 (ns connoisseur.session
-  (:require [c3kit.bucket.api :as db]
+  (:require [c3kit.apron.time :as time]
+            [c3kit.bucket.api :as db]
             [clojure.string :as str]
             [connoisseur.friendly :as friendly]
             [connoisseur.response :as response]
-            [connoisseur.secret :as secret]))
+            [connoisseur.secret :as secret])
+  (:import (clojure.lang ExceptionInfo)))
 
 (def Email
   [:and [:string {:max 2048}] [:re #"@"] [:re #"\."]])
@@ -32,10 +34,10 @@
             :started-at      started-at})
     secret))
 
-(defn- try-start! [auth now]
+(defn- try-start! [auth]
   (try
     (let [user (friendly/find-self auth)]
-      {:secret (start! auth (now)) :user user})
+      {:secret (start! auth (time/now)) :user user})
     (catch Exception e
       (friendly/log-out! auth)
       (throw e))))
@@ -60,6 +62,17 @@
       (handler (assoc request :user auth))
       (response/unauthorized))))
 
+(defn wrap-unauthorized [handler]
+  (fn [request]
+    (try
+      (handler request)
+      (catch ExceptionInfo e
+        (if (= :friendly/unauthorized (:type (ex-data e)))
+          (do
+            (end! (read-bearer-secret request))
+            (response/unauthorized))
+          (throw e))))))
+
 (defn- read-body [request]
   (get-in request [:parameters :body]))
 
@@ -71,10 +84,9 @@
       (response/not-found))))
 
 (defn web-start [request]
-  (let [{:keys [email code]} (read-body request)
-        now                  (get-in request [:context :now])]
+  (let [{:keys [email code]} (read-body request)]
     (if-let [auth (friendly/log-in! email (str/replace code "-" ""))]
-      (response/created (try-start! auth now))
+      (response/created (try-start! auth))
       (response/forbidden))))
 
 (defn web-end [request]

@@ -62,8 +62,8 @@
   (str (subs code 0 4) "-" (subs code 4)))
 
 (defn- start [account code]
-  (session/web-start {:parameters {:body {:email (:email account) :code code}}
-                      :context    {:now (constantly gta/morning)}}))
+  (session/web-start
+    {:parameters {:body {:email (:email account) :code code}}}))
 
 (defn- log-in [account]
   (get-in (start account (read-mailed-code account)) [:body :secret]))
@@ -72,8 +72,12 @@
   ((session/wrap-authenticate session/web-end)
    (build-request (->bearer secret))))
 
-(defn- read-roman-avatar-url []
-  (gta/->avatar-url (fake/read-url *fake*) gta/roman-account))
+(defn- respond-with-self [request]
+  {:status 200 :body (friendly/find-self (:user request))})
+
+(defn- call-unauthorized-wrapped [secret]
+  ((session/wrap-authenticate (session/wrap-unauthorized respond-with-self))
+   (build-request (->bearer secret))))
 
 (describe "session"
   (helperc/with-schemas full/full-schema)
@@ -130,6 +134,27 @@
         (should= {:status 200 :body gta/niko-auth}
           (call-wrapped (->bearer secret))))))
 
+  (context "wrap-unauthorized"
+    (around [it]
+      (with-fake-friendly it))
+
+    (it "lets another failure through and keeps the session"
+      (let [secret (log-in gta/niko-account)]
+        (fake/fail-requests! *fake* 503)
+        (should= (assoc unavailable :status 503)
+          (read-thrown-data #(call-unauthorized-wrapped secret)))
+        (should= (:id gta/niko-user) (:id (session/find-auth secret)))))
+
+    (it "answers 401 and ends the session when Friendly rejects its token"
+      (let [secret (log-in gta/niko-account)]
+        (fake/revoke! *fake* (session/find-auth secret))
+        (should= {:status 401} (call-unauthorized-wrapped secret))
+        (should= [] (db/find :session))))
+
+    (it "answers what the handler answers when Friendly accepts the token"
+      (should= {:status 200 :body gta/niko-user}
+        (call-unauthorized-wrapped (log-in gta/niko-account)))))
+
   (context "handlers"
     (around [it]
       (with-fake-friendly it))
@@ -173,8 +198,7 @@
         (let [code                  (read-mailed-code gta/roman-account)
               {:keys [status body]} (start gta/roman-account code)]
           (should= 201 status)
-          (should= (assoc gta/roman-user :avatar-url (read-roman-avatar-url))
-            (:user body))
+          (should= (gta/->user gta/roman-account) (:user body))
           (should= (:id gta/roman-user)
             (:id (session/find-auth (:secret body))))))
 

@@ -48,9 +48,6 @@
   (request-code email "en")
   (:code (fake/read-mail *fake* email)))
 
-(defn- read-roman-avatar-url []
-  (gta/->avatar-url (fake/read-url *fake*) gta/roman-account))
-
 (defn- find-self [account]
   (friendly/find-self (fake/authorize! *fake* (:id account))))
 
@@ -171,8 +168,7 @@
         (should= gta/niko-user (find-self gta/niko-account)))
 
       (it "addresses the user's avatar on Friendly"
-        (should= (read-roman-avatar-url)
-          (:avatar-url (find-self gta/roman-account)))))
+        (should= (gta/->user gta/roman-account) (find-self gta/roman-account))))
 
     (context "list-friends"
       (it "throws unavailable with the status Friendly answers unexpectedly"
@@ -199,8 +195,7 @@
       (it "lists each friend with an id, a nickname and an avatar address"
         (fake/befriend! *fake* (:id gta/niko-account) (:id gta/roman-account))
         (fake/befriend! *fake* (:id gta/niko-account) (:id gta/jacob-account))
-        (should= [(assoc gta/roman-user :avatar-url (read-roman-avatar-url))
-                  gta/jacob-user]
+        (should= [(gta/->user gta/roman-account) gta/jacob-user]
           (list-friends gta/niko-account))
         (should= [1] (map :id (list-friends gta/roman-account)))))
 

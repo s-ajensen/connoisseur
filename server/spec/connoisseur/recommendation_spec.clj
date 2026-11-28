@@ -1,13 +1,14 @@
 (ns connoisseur.recommendation-spec
-  (:require [c3kit.bucket.spec-helperc :as helperc]
+  (:require [c3kit.apron.time :as time]
+            [c3kit.bucket.spec-helperc :as helperc]
+            [connoisseur.config :as config]
             [connoisseur.gta :as gta]
+            [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.recommendation :as recommendation]
             [connoisseur.schema.full :as full]
-            [speclj.core :refer [context describe it should=]]))
+            [speclj.core :refer [around context describe it should=]]))
 
-(def friendships {1    [gta/roman-user gta/jacob-user]
-                  2184 [gta/niko-user]
-                  17   [gta/niko-user]})
+(def ^:dynamic *fake*)
 
 (def nothing-recommended
   {:status 200 :body {:friends [] :recommendations []}})
@@ -16,17 +17,16 @@
   (map #(select-keys % [:user-id :video-id :recommended-at])
     (recommendation/find-by-users user-ids)))
 
-(defn- friends-of [user]
-  (get friendships (:id user) []))
+(defn- befriend [account other]
+  (fake/befriend! *fake* (:id account) (:id other)))
 
-(defn- build-request [user & {:keys [video-id now]}]
-  {:user       {:id (:id user)}
-   :parameters {:path {:video-id video-id}}
-   :context    {:friends-of friends-of :now (constantly now)}})
+(defn- build-request [user & {:keys [video-id]}]
+  {:user       (fake/authorize! *fake* (:id user))
+   :parameters {:path {:video-id video-id}}})
 
 (defn- recommend [video-id user now]
-  (recommendation/web-recommend
-    (build-request user :video-id video-id :now now)))
+  (with-redefs [time/now (constantly now)]
+    (recommendation/web-recommend (build-request user :video-id video-id))))
 
 (defn- withdraw [video-id user]
   (recommendation/web-withdraw (build-request user :video-id video-id)))
@@ -88,6 +88,18 @@
       (should= [2] (map :user-id (find-by-users [1 2])))))
 
   (context "handlers"
+    (around [it]
+      (fake/with-fake-friendly
+        (fn [fake]
+          (binding [*fake* fake]
+            (doseq [account [gta/niko-account gta/roman-account
+                             gta/jacob-account]]
+              (fake/add-account! fake account))
+            (befriend gta/niko-account gta/roman-account)
+            (befriend gta/niko-account gta/jacob-account)
+            (with-redefs [config/env {:friendly-url (fake/read-url fake)}]
+              (it))))))
+
     (it "lists nothing for a caller with no friends"
       (should= nothing-recommended (list-for gta/darko-user)))
 
@@ -95,7 +107,7 @@
       (should= {:status 204}
         (recommend gta/liberty-city-video gta/roman-user gta/morning))
       (should= {:status 200
-                :body   {:friends [gta/roman-user]
+                :body   {:friends [(gta/->user gta/roman-account)]
                          :recommendations
                          [{:video-id       gta/liberty-city-video
                            :friend-id      2184
@@ -135,7 +147,8 @@
       (recommend "BurgerShot1" gta/jacob-user gta/noon)
       (recommend "ComradesBar" gta/roman-user gta/evening)
       (should= {:status 200
-                :body   {:friends         [gta/roman-user gta/jacob-user]
+                :body   {:friends         [(gta/->user gta/roman-account)
+                                           gta/jacob-user]
                          :recommendations [{:video-id       "ComradesBar"
                                             :friend-id      2184
                                             :recommended-at gta/evening}

@@ -40,10 +40,6 @@
         (assoc-in [:transformers :response :formats] {})
         (assoc :encode-error conceal-value))))
 
-(defn- wrap-context [handler context]
-  (fn [request]
-    (handler (assoc request :context context))))
-
 (defn- wrap-unavailable [handler]
   (fn [request]
     (try
@@ -57,15 +53,9 @@
   [coercion/coerce-request-middleware])
 
 (def ^:private authenticated
-  [session/wrap-authenticate coercion/coerce-request-middleware])
-
-(defn- build-middleware [context]
-  [[wrap-context context]
-   format/wrap-exception
-   [format/wrap-format formats]
-   wrap-unavailable
-   coercion/coerce-exceptions-middleware
-   coercion/coerce-response-middleware])
+  [session/wrap-authenticate
+   session/wrap-unauthorized
+   coercion/coerce-request-middleware])
 
 (def ^:private routes
   [["/session/code"
@@ -89,8 +79,13 @@
      :put        recommendation/web-recommend
      :delete     recommendation/web-withdraw}]])
 
-(defn handler [context]
+(def handler
   (ring/ring-handler
-    (ring/router routes {:data {:coercion   malli-coercion
-                                :middleware (build-middleware context)}})
+    (ring/router routes
+      {:data {:coercion   malli-coercion
+              :middleware [format/wrap-exception
+                           [format/wrap-format formats]
+                           wrap-unavailable
+                           coercion/coerce-exceptions-middleware
+                           coercion/coerce-response-middleware]}})
     (ring/create-default-handler)))

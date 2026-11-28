@@ -20,15 +20,10 @@
   (with-open [socket (ServerSocket. 0)]
     (.getLocalPort socket)))
 
-(def users {1    {:nickname "Niko Bellic" :friends [2184]}
-            2184 {:nickname "Roman Bellic" :friends [1]}
-            99   {:nickname "Dimitri Rascalov"}})
-
 (defn- build-env []
   {:port         *port*
    :bind         "127.0.0.1"
-   :friendly-url (fake/read-url *fake*)
-   :users        users})
+   :friendly-url (fake/read-url *fake*)})
 
 (def liberty-city-path (str "/recommendations/" gta/liberty-city-video))
 
@@ -84,6 +79,7 @@
             (doseq [account [gta/niko-account gta/roman-account
                              gta/dimitri-account]]
               (fake/add-account! fake account))
+            (fake/befriend! fake (:id gta/niko-account) (:id gta/roman-account))
             (binding [*dir*  dir
                       *port* (find-free-port)
                       *fake* fake]

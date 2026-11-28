@@ -1,6 +1,7 @@
 (ns connoisseur.recommendation
-  (:require [c3kit.bucket.api :as db]
-            [connoisseur.friend :as friend]
+  (:require [c3kit.apron.time :as time]
+            [c3kit.bucket.api :as db]
+            [connoisseur.friendly :as friendly]
             [connoisseur.response :as response]))
 
 (def VideoPath
@@ -14,7 +15,7 @@
 
 (def Listing
   [:map
-   [:friends [:sequential friend/Friend]]
+   [:friends [:sequential friendly/User]]
    [:recommendations [:sequential Recommendation]]])
 
 (defn- ->recommendation-id [user-id video-id]
@@ -39,9 +40,6 @@
     :where {:user-id (vec user-ids)}
     :order-by {:recommended-at :desc}))
 
-(defn- read-context [request key]
-  (get-in request [:context key]))
-
 (defn- read-user-id [request]
   (get-in request [:user :id]))
 
@@ -56,16 +54,14 @@
   {:video-id video-id :friend-id user-id :recommended-at recommended-at})
 
 (defn web-list [request]
-  (let [friends-of (read-context request :friends-of)
-        friends    (friends-of (:user request))
-        found      (find-by-users (map :id friends))]
+  (let [friends (friendly/list-friends (:user request))
+        found   (find-by-users (map :id friends))]
     (response/ok {:friends         (select-recommenders friends found)
                   :recommendations (map ->listed found)})))
 
 (defn web-recommend [request]
-  (let [now (read-context request :now)]
-    (recommend! (read-user-id request) (read-video-id request) (now))
-    (response/no-content)))
+  (recommend! (read-user-id request) (read-video-id request) (time/now))
+  (response/no-content))
 
 (defn web-withdraw [request]
   (withdraw! (read-user-id request) (read-video-id request))
