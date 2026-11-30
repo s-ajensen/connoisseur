@@ -49,10 +49,12 @@
                     :url     (->url path)
                     :headers {"Authorization" (str "Bearer " secret)}}))
 
-(defn- post-json [path body]
+(defn- post-json [path body & {:keys [secret]}]
   @(client/request {:method  :post
                     :url     (->url path)
-                    :headers {"Content-Type" "application/json"}
+                    :headers (cond-> {"Content-Type" "application/json"}
+                               secret (assoc "Authorization"
+                                        (str "Bearer " secret)))
                     :body    (j/write-value-as-string body)}))
 
 (defn- read-json [response]
@@ -113,7 +115,9 @@
           (run-server #(mapv log-in [gta/niko-account gta/roman-account
                                      gta/dimitri-account]))]
       (run-server
-        #(should= 204 (request-status :put liberty-city-path roman-secret)))
+        #(should= 204 (:status (post-json "/recommendations"
+                                 {:videoIds [gta/liberty-city-video]}
+                                 :secret roman-secret))))
       (run-server
         (fn []
           (should= [gta/roman-id] (read-recommender-ids niko-secret))

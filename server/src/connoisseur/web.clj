@@ -16,18 +16,24 @@
   (let [[head & tail] (str/split (name key) #"-")]
     (apply str head (map str/capitalize tail))))
 
+(defn- ->kebab-case [key]
+  (keyword (str/replace key #"[A-Z]" #(str "-" (str/lower-case %)))))
+
 (defn- write-instant [^Date date ^JsonGenerator generator]
   (.writeString generator (str (.toInstant date))))
 
 (def ^:private json-options
   {:encode-key-fn ->camel-case
+   :decode-key-fn ->kebab-case
    :encoders      {Date write-instant}})
 
 (def ^:private formats
   (muuntaja/create
     (-> muuntaja/default-options
         (muuntaja/select-formats ["application/json"])
-        (assoc-in [:formats "application/json" :encoder-opts] json-options))))
+        (update-in [:formats "application/json"] assoc
+          :encoder-opts json-options
+          :decoder-opts json-options))))
 
 (defn- conceal-value [error]
   (if (= [:request :path-params] (:in error))
@@ -50,11 +56,13 @@
           (throw e))))))
 
 (def ^:private public
-  [coercion/coerce-request-middleware])
+  [[format/wrap-format-request formats]
+   coercion/coerce-request-middleware])
 
 (def ^:private authenticated
   [session/wrap-authenticate
    session/wrap-unauthorized
+   [format/wrap-format-request formats]
    coercion/coerce-request-middleware])
 
 (def ^:private routes
@@ -72,11 +80,12 @@
    ["/recommendations"
     {:middleware authenticated
      :get        {:responses {200 {:body recommendation/Listing}}
-                  :handler   recommendation/web-list}}]
+                  :handler   recommendation/web-list}
+     :post       {:parameters {:body recommendation/VideoList}
+                  :handler    recommendation/web-recommend}}]
    ["/recommendations/:video-id"
     {:middleware authenticated
      :parameters {:path recommendation/VideoPath}
-     :put        recommendation/web-recommend
      :delete     recommendation/web-withdraw}]])
 
 (def handler
@@ -84,7 +93,8 @@
     (ring/router routes
       {:data {:coercion   malli-coercion
               :middleware [format/wrap-exception
-                           [format/wrap-format formats]
+                           [format/wrap-format-negotiate formats]
+                           [format/wrap-format-response formats]
                            wrap-unavailable
                            coercion/coerce-exceptions-middleware
                            coercion/coerce-response-middleware]}})

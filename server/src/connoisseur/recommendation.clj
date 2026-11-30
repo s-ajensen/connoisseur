@@ -7,8 +7,14 @@
             [connoisseur.user :as user])
   (:import (clojure.lang ExceptionInfo)))
 
+(def VideoId
+  [:re #"^[A-Za-z0-9_-]{11}\z"])
+
 (def VideoPath
-  [:map [:video-id [:re #"^[A-Za-z0-9_-]{11}$"]]])
+  [:map [:video-id VideoId]])
+
+(def VideoList
+  [:map [:video-ids [:sequential {:min 1 :max 500} VideoId]]])
 
 (def Recommendation
   [:map
@@ -24,14 +30,18 @@
 (defn- ->recommendation-id [user-id video-id]
   (str user-id ":" video-id))
 
-(defn recommend! [user-id video-id recommended-at]
-  (let [id (->recommendation-id user-id video-id)]
-    (when-not (db/entity :recommendation id)
-      (db/tx {:kind           :recommendation
-              :id             id
-              :user-id        user-id
-              :video-id       video-id
-              :recommended-at recommended-at}))))
+(defn recommend! [user-id video-ids recommended-at]
+  (let [ids             (mapv #(->recommendation-id user-id %) video-ids)
+        known-ids       (set (map :id (db/find :recommendation
+                                        :where {:id ids})))
+        recommendations (for [[id video-id] (zipmap ids video-ids)
+                              :when         (not (known-ids id))]
+                          {:kind           :recommendation
+                           :id             id
+                           :user-id        user-id
+                           :video-id       video-id
+                           :recommended-at recommended-at})]
+    (db/tx* recommendations)))
 
 (defn withdraw! [user-id video-id]
   (let [id (->recommendation-id user-id video-id)]
@@ -45,9 +55,6 @@
 
 (defn- read-user-id [request]
   (get-in request [:user :id]))
-
-(defn- read-video-id [request]
-  (get-in request [:parameters :path :video-id]))
 
 (defn- ->listed [{:keys [video-id user-id recommended-at]}]
   {:video-id video-id :friend-id user-id :recommended-at recommended-at})
@@ -86,9 +93,11 @@
                     :recommendations (map ->listed found)}))))
 
 (defn web-recommend [request]
-  (recommend! (read-user-id request) (read-video-id request) (time/now))
-  (response/no-content))
+  (let [video-ids (get-in request [:parameters :body :video-ids])]
+    (recommend! (read-user-id request) video-ids (time/now))
+    (response/no-content)))
 
 (defn web-withdraw [request]
-  (withdraw! (read-user-id request) (read-video-id request))
-  (response/no-content))
+  (let [video-id (get-in request [:parameters :path :video-id])]
+    (withdraw! (read-user-id request) video-id)
+    (response/no-content)))

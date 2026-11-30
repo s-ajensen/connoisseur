@@ -30,14 +30,15 @@
                   :uri            uri
                   :headers        (if secret (->bearer secret) {})})))
 
-(defn- post-bytes [uri ^bytes body]
+(defn- post-bytes [uri ^bytes body & {:keys [secret]}]
   (web/handler {:request-method :post
                 :uri            uri
-                :headers        {"content-type" "application/json"}
+                :headers        (merge {"content-type" "application/json"}
+                                  (some-> secret ->bearer))
                 :body           (ByteArrayInputStream. body)}))
 
-(defn- post-json [uri body]
-  (post-bytes uri (j/write-value-as-bytes body)))
+(defn- post-json [uri body & options]
+  (apply post-bytes uri (j/write-value-as-bytes body) options))
 
 (defn- request-code [email]
   (post-json "/session/code" {:email email}))
@@ -49,8 +50,12 @@
   (request-code (:email account))
   (:code (fake/read-mail *fake* (:email account))))
 
-(defn- recommend [video-id account]
-  (request :put (str "/recommendations/" video-id) :account account))
+(defn- recommend [video-ids account]
+  (post-json "/recommendations" {:videoIds video-ids}
+    :secret (some-> account start-session)))
+
+(defn- generate-video-ids [n]
+  (map #(format "Video%06d" %) (range n)))
 
 (defn- withdraw [video-id account]
   (request :delete (str "/recommendations/" video-id) :account account))
@@ -60,6 +65,14 @@
 
 (defn- read-content-type [response]
   (get-in response [:headers "Content-Type"]))
+
+(defn- should-refuse [response video-ids]
+  (let [body (:body response)
+        text (if (string? body) body (slurp body))]
+    (should= 400 (:status response))
+    (should= [] (db/find :recommendation))
+    (doseq [video-id video-ids]
+      (should-not-contain video-id text))))
 
 (defn- befriend [account other]
   (fake/befriend! *fake* (:id account) (:id other)))
@@ -88,13 +101,13 @@
     (should= 404 (:status (request :get "/nowhere"))))
 
   (it "answers 405 for a known path with the wrong method"
-    (should= 405 (:status (request :post "/recommendations")))
+    (should= 405 (:status (request :put "/recommendations/LibertyCity")))
     (should= 405 (:status (request :get "/recommendations/LibertyCity")))
     (should= 405 (:status (request :get "/session"))))
 
   (it "answers 401 when the caller is not authenticated"
     (should= 401 (:status (request :get "/recommendations")))
-    (should= 401 (:status (recommend gta/liberty-city-video nil)))
+    (should= 401 (:status (recommend [gta/liberty-city-video] nil)))
     (should= 401 (:status (withdraw gta/liberty-city-video nil)))
     (should= 401 (:status (request :delete "/session"))))
 
@@ -120,17 +133,21 @@
       (should= [] (db/find :session))))
 
   (it "answers 401 before it checks the video id"
-    (should= 401 (:status (recommend "short" nil)))
+    (should= 401 (:status (recommend ["short"] nil)))
+    (should= 401 (:status (recommend [] nil)))
+    (should= 401
+      (:status (post-bytes "/recommendations" (.getBytes "{videoIds"))))
     (should= 401 (:status (withdraw "short" nil))))
 
   (it "answers 400 for a video id that is not 11 characters of [A-Za-z0-9_-]"
-    (should= 400 (:status (recommend "LibertyCityX" gta/niko-account)))
-    (should= 400 (:status (recommend "LibertyCit%21" gta/niko-account)))
-    (should= 400 (:status (recommend "aLibertyCity" gta/niko-account)))
-    (should= 400 (:status (withdraw "LibertyCit." gta/niko-account))))
+    (should= 400 (:status (withdraw "LibertyCityX" gta/niko-account)))
+    (should= 400 (:status (withdraw "LibertyCit%21" gta/niko-account)))
+    (should= 400 (:status (withdraw "aLibertyCity" gta/niko-account)))
+    (should= 400 (:status (recommend ["LibertyCit."] gta/niko-account)))
+    (should= 400 (:status (recommend ["LibertyCity\n"] gta/niko-account))))
 
   (it "explains a malformed video id in JSON, echoing only the path"
-    (let [response (recommend "short" gta/niko-account)
+    (let [response (withdraw "short" gta/niko-account)
           body     (read-json response)]
       (should= 400 (:status response))
       (should-start-with "application/json" (read-content-type response))
@@ -139,6 +156,31 @@
 
   (it "answers 400 for a body that is not JSON"
     (should= 400 (:status (post-bytes "/session/code" (.getBytes "{email")))))
+
+  (it "answers 400 to an empty list of video ids, storing nothing"
+    (should-refuse (recommend [] gta/niko-account) []))
+
+  (it "answers 400 to 501 video ids, storing and echoing none of them"
+    (let [video-ids (generate-video-ids 501)]
+      (should-refuse (recommend video-ids gta/niko-account) video-ids)))
+
+  (it "answers 400 to a body without videoIds, storing and echoing nothing"
+    (should-refuse
+      (post-json "/recommendations" {:videoId gta/liberty-city-video}
+        :secret (start-session gta/niko-account))
+      [gta/liberty-city-video]))
+
+  (it "answers 400 to a list with one malformed id, storing and echoing none"
+    (let [video-ids [gta/liberty-city-video "LibertyCit."
+                     gta/bohan-bridge-video]]
+      (should-refuse (recommend video-ids gta/niko-account) video-ids)))
+
+  (it "answers 400 to a body that is not JSON, storing and echoing nothing"
+    (should-refuse
+      (post-bytes "/recommendations"
+        (.getBytes "{\"videoIds\": [\"LibertyCity\"")
+        :secret (start-session gta/niko-account))
+      [gta/liberty-city-video]))
 
   (it "answers 400 for an email without @ or ., too long, or not a string"
     (let [long-email (str (apply str (repeat 2028 "n"))
@@ -212,13 +254,19 @@
                               :secret secret)))))
 
   (it "answers 204 to recommending and withdrawing"
-    (should= 204 (:status (recommend gta/liberty-city-video gta/roman-account)))
+    (should= 204
+      (:status (recommend [gta/liberty-city-video] gta/roman-account)))
     (should= 204 (:status (withdraw gta/liberty-city-video gta/roman-account))))
 
+  (it "answers 204 to 500 video ids and stores them all"
+    (should= 204
+      (:status (recommend (generate-video-ids 500) gta/niko-account)))
+    (should= 500 (count (db/find :recommendation))))
+
   (it "writes the listing as JSON with camelCase keys and ISO-8601 times"
-    (recommend gta/liberty-city-video gta/roman-account)
+    (recommend [gta/liberty-city-video] gta/roman-account)
     (with-redefs [time/now (constantly gta/noon)]
-      (recommend gta/bohan-bridge-video gta/jacob-account))
+      (recommend [gta/bohan-bridge-video] gta/jacob-account))
     (let [response (request :get "/recommendations" :account gta/niko-account)]
       (should= 200 (:status response))
       (should-start-with "application/json" (read-content-type response))
@@ -242,7 +290,7 @@
         (should= asked (count (fake/read-requests *fake*))))))
 
   (it "writes avatar addresses without escaping their slashes"
-    (recommend gta/liberty-city-video gta/roman-account)
+    (recommend [gta/liberty-city-video] gta/roman-account)
     (should-contain (str "\"" (:avatar-url (gta/->user gta/roman-account)) "\"")
       (slurp (:body (request :get "/recommendations"
                       :account gta/niko-account))))))

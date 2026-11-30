@@ -63,8 +63,10 @@ curl -X POST -H "Content-Type: application/json" \
 Recommend a video:
 
 ```sh
-curl -i -X PUT -H "Authorization: Bearer <secret>" \
-  http://127.0.0.1:3200/recommendations/LibertyCity
+curl -i -X POST -H "Authorization: Bearer <secret>" \
+  -H "Content-Type: application/json" \
+  -d '{"videoIds": ["LibertyCity"]}' \
+  http://127.0.0.1:3200/recommendations
 ```
 
 List what your friends on Friendly recommended:
