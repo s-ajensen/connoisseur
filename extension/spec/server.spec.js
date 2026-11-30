@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { extensionDirectory } from "./helpers/extension.js";
+
+const server = await import(new URL("server.js", extensionDirectory));
+
+const session = { secret: "niko-secret", user: { id: 1, nickname: "Niko Bellic", avatarUrl: null } };
+
+describe("the server client", () => {
+  const realFetch = globalThis.fetch;
+  let requests;
+
+  function answerWith(status, body) {
+    globalThis.fetch = async (url, options) => {
+      requests.push({ url, ...options });
+      return { status, json: async () => body };
+    };
+  }
+
+  beforeEach(() => {
+    requests = [];
+  });
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("answers status 0 when it cannot reach the server", async () => {
+    globalThis.fetch = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+
+    assert.deepEqual(await server.requestCode("niko@liberty-city.example"), { status: 0 });
+    assert.deepEqual(await server.logIn("niko@liberty-city.example", "12345678"), { status: 0, session: null });
+    assert.deepEqual(await server.logOut("niko-secret"), { status: 0 });
+  });
+
+  it("answers no session when the server refuses the code", async () => {
+    answerWith(403);
+
+    assert.deepEqual(await server.logIn("niko@liberty-city.example", "12345678"), { status: 403, session: null });
+  });
+
+  it("asks the server to send a code to an email address", async () => {
+    answerWith(204);
+
+    assert.deepEqual(await server.requestCode("niko@liberty-city.example"), { status: 204 });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/session/code`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "niko@liberty-city.example" }),
+      },
+    ]);
+  });
+
+  it("logs in with an email address and a code, answering the session", async () => {
+    answerWith(201, session);
+
+    assert.deepEqual(await server.logIn("niko@liberty-city.example", "1234-5678"), { status: 201, session });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/session`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "niko@liberty-city.example", code: "1234-5678" }),
+      },
+    ]);
+  });
+
+  it("logs out with the session's secret", async () => {
+    answerWith(204);
+
+    assert.deepEqual(await server.logOut("niko-secret"), { status: 204 });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/session`,
+        method: "DELETE",
+        headers: { Authorization: "Bearer niko-secret" },
+        body: undefined,
+      },
+    ]);
+  });
+});

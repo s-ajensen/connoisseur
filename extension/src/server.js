@@ -1,0 +1,35 @@
+export const serverUrl = "http://127.0.0.1:3200";
+
+export async function requestCode(email) {
+  const response = await send("POST", "/session/code", { body: { email } });
+  return { status: response.status };
+}
+
+export async function logIn(email, code) {
+  const response = await send("POST", "/session", { body: { email, code } });
+  return { status: response.status, session: response.status === 201 ? await response.json() : null };
+}
+
+export async function logOut(secret) {
+  const response = await send("DELETE", "/session", { secret });
+  return { status: response.status };
+}
+
+async function send(method, path, { body, secret } = {}) {
+  try {
+    return await fetch(serverUrl + path, {
+      method,
+      headers: buildHeaders(body, secret),
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    return { status: 0 };
+  }
+}
+
+function buildHeaders(body, secret) {
+  return {
+    ...(body && { "Content-Type": "application/json" }),
+    ...(secret && { Authorization: `Bearer ${secret}` }),
+  };
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Connoisseur</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>
+      <picture>
+        <source srcset="banner-dark.svg" media="(prefers-color-scheme: dark)" />
+        <img src="banner-light.svg" alt="Friendly" />
+      </picture>
+      <span>connoisseur</span>
+    </h1>
+
+    <form id="email-form" hidden>
+      <h2>Log in with Friendly</h2>
+      <input id="email" type="email" placeholder="email" aria-label="Email" autocomplete="email" required />
+      <button>Send me a code</button>
+    </form>
+
+    <form id="code-form" hidden>
+      <h2>Check your email</h2>
+      <p>Friendly sent a code to <span id="sent-to"></span>.</p>
+      <input
+        id="code"
+        inputmode="numeric"
+        placeholder="1234-5678"
+        aria-label="Code"
+        autocomplete="one-time-code"
+        required
+      />
+      <button>Log in</button>
+      <button id="start-over" type="button" class="quiet">Use another address</button>
+    </form>
+
+    <section id="profile" hidden>
+      <img id="avatar" alt="" hidden />
+      <p class="caption">Logged in as</p>
+      <p id="nickname"></p>
+      <button id="sign-out" type="button">Sign out</button>
+    </section>
+
+    <p id="message" role="status"></p>
+
+    <script type="module" src="run.js"></script>
+  </body>
+</html>
