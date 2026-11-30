@@ -17,7 +17,8 @@
 (def before-refresh-due (time/before refresh-due 1))
 
 (def nothing-recommended
-  {:status 200 :body {:friends [] :recommendations []}})
+  {:status 200
+   :body   {:friends [] :recommendations [] :own-video-ids []}})
 
 (defn- find-by-users [user-ids]
   (map #(select-keys % [:user-id :video-id :recommended-at])
@@ -192,11 +193,12 @@
       (should= {:status 204}
         (recommend [gta/liberty-city-video] gta/roman-account gta/morning))
       (should= {:status 200
-                :body   {:friends [(gta/->user gta/roman-account)]
+                :body   {:friends       [(gta/->user gta/roman-account)]
                          :recommendations
                          [{:video-id       gta/liberty-city-video
                            :friend-id      gta/roman-id
-                           :recommended-at gta/morning}]}}
+                           :recommended-at gta/morning}]
+                         :own-video-ids []}}
         (list-for gta/niko-account gta/morning)))
 
     (it "shows a caller every video of a friend's list, with its one time"
@@ -227,10 +229,12 @@
           (get-in (list-for gta/niko-account gta/noon)
             [:body :recommendations]))))
 
-    (it "never lists the caller's own recommendations or a stranger's"
+    (it "lists the caller's own videos apart, and never a stranger's"
       (recommend [gta/liberty-city-video] gta/niko-account gta/morning)
       (recommend [gta/bohan-bridge-video] gta/dimitri-account gta/morning)
-      (should= nothing-recommended (list-for gta/niko-account gta/morning)))
+      (should= (assoc-in nothing-recommended [:body :own-video-ids]
+                 [gta/liberty-city-video])
+        (list-for gta/niko-account gta/morning)))
 
     (it "never lets one user's withdrawal change another's recommendations"
       (recommend [gta/liberty-city-video] gta/niko-account gta/morning)
@@ -254,5 +258,6 @@
                                             :recommended-at gta/noon}
                                            {:video-id       "CluckinBell"
                                             :friend-id      gta/roman-id
-                                            :recommended-at gta/morning}]}}
+                                            :recommended-at gta/morning}]
+                         :own-video-ids   []}}
         (list-for gta/niko-account gta/evening)))))

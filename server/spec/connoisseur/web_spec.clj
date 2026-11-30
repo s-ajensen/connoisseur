@@ -277,7 +277,8 @@
                                    :recommendedAt "2026-11-27T12:00:00.250Z"}
                                   {:videoId       gta/liberty-city-video
                                    :friendId      gta/roman-id
-                                   :recommendedAt "2026-11-27T04:10:00Z"}]}
+                                   :recommendedAt "2026-11-27T04:10:00Z"}]
+                :ownVideoIds     []}
         (read-json response))))
 
   (it "shares one saved friend list between the sessions of a user"

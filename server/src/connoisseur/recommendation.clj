@@ -25,7 +25,8 @@
 (def Listing
   [:map
    [:friends [:sequential friendly/User]]
-   [:recommendations [:sequential Recommendation]]])
+   [:recommendations [:sequential Recommendation]]
+   [:own-video-ids [:sequential VideoId]]])
 
 (defn- ->recommendation-id [user-id video-id]
   (str user-id ":" video-id))
@@ -84,13 +85,19 @@
   (when (refresh-due? refreshed-at)
     (try-refresh-user! auth refreshed-at)))
 
+(defn list-recommendations [auth]
+  (let [own?   #(= (:id auth) (:user-id %))
+        found  (find-by-users (conj (user/friend-ids (:id auth)) (:id auth)))
+        theirs (remove own? found)]
+    {:friends         (user/find-profiles (map :user-id theirs))
+     :recommendations (map ->listed theirs)
+     :own-video-ids   (map :video-id (filter own? found))}))
+
 (defn web-list [request]
   (let [auth         (:user request)
         refreshed-at (:refreshed-at (user/by-id (:id auth)))]
     (maybe-refresh-user! auth refreshed-at)
-    (let [found (find-by-users (user/friend-ids (:id auth)))]
-      (response/ok {:friends         (user/find-profiles (map :user-id found))
-                    :recommendations (map ->listed found)}))))
+    (response/ok (list-recommendations auth))))
 
 (defn web-recommend [request]
   (let [video-ids (get-in request [:parameters :body :video-ids])]

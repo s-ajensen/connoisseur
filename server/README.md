@@ -77,7 +77,7 @@ curl -H "Authorization: Bearer <secret>" \
 ```
 
 ```json
-{"friends":[],"recommendations":[]}
+{"friends":[],"recommendations":[],"ownVideoIds":["LibertyCity"]}
 ```
 
 Withdraw the recommendation:
