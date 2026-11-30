@@ -158,7 +158,7 @@
           (read-thrown-data #(find-self gta/paper-contact-account))))
 
       (it "throws unauthorized for a token Friendly rejects"
-        (let [authorization (fake/authorize! *fake* (:id gta/niko-account))]
+        (let [authorization (fake/authorize! *fake* gta/niko-id)]
           (fake/revoke! *fake* authorization)
           (should= unauthorized
             (read-thrown-data
@@ -178,12 +178,12 @@
 
       (it "throws unavailable when Friendly answers a friend without a nickname"
         (fake/befriend! *fake*
-          (:id gta/niko-account) (:id gta/paper-contact-account))
+          gta/niko-id gta/paper-contact-id)
         (should= unavailable
           (read-thrown-data #(list-friends gta/niko-account))))
 
       (it "throws unauthorized for a token Friendly rejects"
-        (let [authorization (fake/authorize! *fake* (:id gta/niko-account))]
+        (let [authorization (fake/authorize! *fake* gta/niko-id)]
           (fake/revoke! *fake* authorization)
           (should= unauthorized
             (read-thrown-data
@@ -193,11 +193,11 @@
         (should= [] (list-friends gta/jacob-account)))
 
       (it "lists each friend with an id, a nickname and an avatar address"
-        (fake/befriend! *fake* (:id gta/niko-account) (:id gta/roman-account))
-        (fake/befriend! *fake* (:id gta/niko-account) (:id gta/jacob-account))
+        (fake/befriend! *fake* gta/niko-id gta/roman-id)
+        (fake/befriend! *fake* gta/niko-id gta/jacob-id)
         (should= [(gta/->user gta/roman-account) gta/jacob-user]
           (list-friends gta/niko-account))
-        (should= [1] (map :id (list-friends gta/roman-account)))))
+        (should= [gta/niko-id] (map :id (list-friends gta/roman-account)))))
 
     (context "log-out!"
       (it "throws unavailable with the status Friendly answers unexpectedly"
@@ -205,10 +205,10 @@
         (should= (assoc unavailable :status 503)
           (read-thrown-data
             #(friendly/log-out!
-               (fake/authorize! *fake* (:id gta/niko-account))))))
+               (fake/authorize! *fake* gta/niko-id)))))
 
       (it "makes Friendly reject the token"
-        (let [authorization (fake/authorize! *fake* (:id gta/niko-account))]
+        (let [authorization (fake/authorize! *fake* gta/niko-id)]
           (should= nil (friendly/log-out! authorization))
           (should= unauthorized
             (read-thrown-data #(friendly/find-self authorization))))))))

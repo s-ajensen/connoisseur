@@ -1,8 +1,11 @@
 (ns connoisseur.recommendation
   (:require [c3kit.apron.time :as time]
             [c3kit.bucket.api :as db]
+            [connoisseur.config :as config]
             [connoisseur.friendly :as friendly]
-            [connoisseur.response :as response]))
+            [connoisseur.response :as response]
+            [connoisseur.user :as user])
+  (:import (clojure.lang ExceptionInfo)))
 
 (def VideoPath
   [:map [:video-id [:re #"^[A-Za-z0-9_-]{11}$"]]])
@@ -46,18 +49,41 @@
 (defn- read-video-id [request]
   (get-in request [:parameters :path :video-id]))
 
-(defn- select-recommenders [friends recommendations]
-  (let [recommender-ids (set (map :user-id recommendations))]
-    (filter (comp recommender-ids :id) friends)))
-
 (defn- ->listed [{:keys [video-id user-id recommended-at]}]
   {:video-id video-id :friend-id user-id :recommended-at recommended-at})
 
+(defn- refresh-due? [refreshed-at]
+  (or (nil? refreshed-at)
+    (<= (time/minutes (:refresh-after-minutes config/env))
+        (time/millis-between (time/now) refreshed-at))))
+
+(defn- refresh-user! [auth]
+  (let [profile (friendly/find-self auth)
+        friends (friendly/list-friends auth)]
+    (user/save! (assoc profile
+                  :friend-ids (set (map :id friends))
+                  :refreshed-at (time/now)))
+    (user/update-profiles! friends)))
+
+(defn- try-refresh-user! [auth refreshed-at]
+  (try
+    (refresh-user! auth)
+    (catch ExceptionInfo e
+      (when-not (and refreshed-at
+                  (= :friendly/unavailable (:type (ex-data e))))
+        (throw e)))))
+
+(defn maybe-refresh-user! [auth refreshed-at]
+  (when (refresh-due? refreshed-at)
+    (try-refresh-user! auth refreshed-at)))
+
 (defn web-list [request]
-  (let [friends (friendly/list-friends (:user request))
-        found   (find-by-users (map :id friends))]
-    (response/ok {:friends         (select-recommenders friends found)
-                  :recommendations (map ->listed found)})))
+  (let [auth         (:user request)
+        refreshed-at (:refreshed-at (user/by-id (:id auth)))]
+    (maybe-refresh-user! auth refreshed-at)
+    (let [found (find-by-users (user/friend-ids (:id auth)))]
+      (response/ok {:friends         (user/find-profiles (map :user-id found))
+                    :recommendations (map ->listed found)}))))
 
 (defn web-recommend [request]
   (recommend! (read-user-id request) (read-video-id request) (time/now))

@@ -186,6 +186,11 @@
 (defn befriend! [fake id other-id]
   (swap! (:state fake) update :friendships conj [id other-id]))
 
+(defn unfriend! [fake id other-id]
+  (swap! (:state fake) update :friendships
+    (fn [friendships]
+      (filterv (complement #{[id other-id] [other-id id]}) friendships))))
+
 (defn authorize! [fake id]
   {:id id :token (issue-token! (:state fake) id)})
 

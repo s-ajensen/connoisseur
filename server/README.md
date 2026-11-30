@@ -17,11 +17,6 @@ clojure -M:run                             # development
 CONNOISSEUR_ENV=production clojure -M:run  # production
 ```
 
-The config keys:
-
-- `:port` — the port the server listens on.
-- `:bind` — the address to listen on.
-
 On a machine with little memory, cap the heap:
 
 ```sh

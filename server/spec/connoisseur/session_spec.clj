@@ -7,6 +7,7 @@
             [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.schema.full :as full]
             [connoisseur.session :as session]
+            [connoisseur.user :as user]
             [speclj.core :refer [around context describe it
                                  should-not-contain should=]])
   (:import (clojure.lang ExceptionInfo)))
@@ -108,7 +109,7 @@
     (it "stores the user id and start time, but not the secret or token"
       (let [secret (session/start! gta/niko-auth gta/morning)
             stored (db/ffind :session)]
-        (should= [(:id gta/niko-auth) gta/morning]
+        (should= [gta/niko-id gta/morning]
           ((juxt :user-id :started-at) stored))
         (should-not-contain secret (pr-str stored))
         (should-not-contain (:token gta/niko-auth) (pr-str stored)))))
@@ -126,7 +127,7 @@
 
     (it "refuses a session stored under another user id"
       (let [secret (session/start! gta/niko-auth gta/morning)]
-        (db/tx (assoc (db/ffind :session) :user-id (:id gta/roman-user)))
+        (db/tx (assoc (db/ffind :session) :user-id gta/roman-id))
         (should= {:status 401} (call-wrapped (->bearer secret)))))
 
     (it "hands the caller's auth to the handler"
@@ -143,7 +144,7 @@
         (fake/fail-requests! *fake* 503)
         (should= (assoc unavailable :status 503)
           (read-thrown-data #(call-unauthorized-wrapped secret)))
-        (should= (:id gta/niko-user) (:id (session/find-auth secret)))))
+        (should= gta/niko-id (:id (session/find-auth secret)))))
 
     (it "answers 401 and ends the session when Friendly rejects its token"
       (let [secret (log-in gta/niko-account)]
@@ -188,7 +189,7 @@
             (read-thrown-data #(start gta/paper-contact-account code)))
           (should= [] (db/find :session))
           (should= []
-            (fake/list-tokens *fake* (:id gta/paper-contact-account)))))
+            (fake/list-tokens *fake* gta/paper-contact-id))))
 
       (it "answers 403 for a code Friendly did not mail"
         (should= {:status 403} (start gta/niko-account "12345678"))
@@ -199,8 +200,22 @@
               {:keys [status body]} (start gta/roman-account code)]
           (should= 201 status)
           (should= (gta/->user gta/roman-account) (:user body))
-          (should= (:id gta/roman-user)
+          (should= gta/roman-id
             (:id (session/find-auth (:secret body))))))
+
+      (it "saves the user's nickname and avatar address at login"
+        (log-in gta/roman-account)
+        (should= [(gta/->user gta/roman-account)]
+          (user/find-profiles [gta/roman-id])))
+
+      (it "keeps the saved friend ids and refresh time at the next login"
+        (log-in gta/roman-account)
+        (user/save! {:id           gta/roman-id
+                     :friend-ids   #{gta/niko-id}
+                     :refreshed-at gta/morning})
+        (log-in gta/roman-account)
+        (should= [#{gta/niko-id} gta/morning]
+          ((juxt :friend-ids :refreshed-at) (user/by-id gta/roman-id))))
 
       (it "accepts the mailed code with a dash after its fourth digit"
         (let [code (dash (read-mailed-code gta/niko-account))]
@@ -209,8 +224,8 @@
       (it "keeps the first session when the user logs in again"
         (let [first-secret (log-in gta/niko-account)
               other-secret (log-in gta/niko-account)]
-          (should= (:id gta/niko-user) (:id (session/find-auth first-secret)))
-          (should= (:id gta/niko-user)
+          (should= gta/niko-id (:id (session/find-auth first-secret)))
+          (should= gta/niko-id
             (:id (session/find-auth other-secret))))))
 
     (context "web-end"
@@ -219,7 +234,7 @@
           (fake/fail-requests! *fake* 503)
           (should= (assoc unavailable :status 503)
             (read-thrown-data #(end secret)))
-          (should= (:id gta/niko-user) (:id (session/find-auth secret)))))
+          (should= gta/niko-id (:id (session/find-auth secret)))))
 
       (it "logs the token out of Friendly and ends the session"
         (let [secret (log-in gta/niko-account)

@@ -3,19 +3,19 @@
             [connoisseur.secret :as secret]
             [speclj.core :refer [describe it should-not= should=]]))
 
-(def niko-id (:id gta/niko-auth))
 (def token (:token gta/niko-auth))
 
 (describe "secret"
   (it "fails to decrypt a token with another secret"
-    (let [encrypted (secret/encrypt-token (secret/generate) niko-id token)]
-      (should= nil (secret/decrypt-token (secret/generate) niko-id encrypted))))
+    (let [encrypted (secret/encrypt-token (secret/generate) gta/niko-id token)]
+      (should= nil
+        (secret/decrypt-token (secret/generate) gta/niko-id encrypted))))
 
   (it "fails to decrypt a token for another user id"
     (let [one-secret (secret/generate)
-          encrypted  (secret/encrypt-token one-secret niko-id token)]
+          encrypted  (secret/encrypt-token one-secret gta/niko-id token)]
       (should= nil
-        (secret/decrypt-token one-secret (:id gta/roman-user) encrypted))))
+        (secret/decrypt-token one-secret gta/roman-id encrypted))))
 
   (it "generates a different secret each time"
     (should-not= (secret/generate) (secret/generate)))
@@ -35,10 +35,10 @@
 
   (it "decrypts the token it encrypted for the same secret and user id"
     (let [one-secret (secret/generate)
-          encrypted  (secret/encrypt-token one-secret niko-id token)]
-      (should= token (secret/decrypt-token one-secret niko-id encrypted))))
+          encrypted  (secret/encrypt-token one-secret gta/niko-id token)]
+      (should= token (secret/decrypt-token one-secret gta/niko-id encrypted))))
 
   (it "encrypts the same token differently each time"
     (let [one-secret (secret/generate)]
-      (should-not= (secret/encrypt-token one-secret niko-id token)
-        (secret/encrypt-token one-secret niko-id token)))))
+      (should-not= (secret/encrypt-token one-secret gta/niko-id token)
+        (secret/encrypt-token one-secret gta/niko-id token)))))

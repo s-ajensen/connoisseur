@@ -1,5 +1,6 @@
-{:base        {:port         3200
-               :bind         "127.0.0.1"
-               :friendly-url "https://api.getfriend.ly"}
+{:base        {:port                    3200
+               :bind                    "127.0.0.1"
+               :friendly-url            "https://api.getfriend.ly"
+               :refresh-after-minutes   180}
  :development {}
  :production  {}}

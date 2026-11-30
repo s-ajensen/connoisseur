@@ -4,7 +4,8 @@
             [clojure.string :as str]
             [connoisseur.friendly :as friendly]
             [connoisseur.response :as response]
-            [connoisseur.secret :as secret])
+            [connoisseur.secret :as secret]
+            [connoisseur.user :as user])
   (:import (clojure.lang ExceptionInfo)))
 
 (def Email
@@ -36,8 +37,9 @@
 
 (defn- try-start! [auth]
   (try
-    (let [user (friendly/find-self auth)]
-      {:secret (start! auth (time/now)) :user user})
+    (let [profile (friendly/find-self auth)]
+      (user/save! profile)
+      {:secret (start! auth (time/now)) :user profile})
     (catch Exception e
       (friendly/log-out! auth)
       (throw e))))

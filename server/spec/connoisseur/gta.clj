@@ -26,7 +26,8 @@
 (def niko-account {:email    "niko@liberty-city.example"
                    :id       1
                    :nickname "Niko Bellic"})
-(def niko-auth {:id (:id niko-account) :token "niko-friendly-token"})
+(def niko-id (:id niko-account))
+(def niko-auth {:id niko-id :token "niko-friendly-token"})
 (def niko-user (->user niko-account))
 (def niko-json (->json niko-account))
 
@@ -34,29 +35,28 @@
                     :id       2184
                     :nickname "Roman Bellic"
                     :avatar   {:id 724 :access-hash "roman-avatar-hash"}})
+(def roman-id (:id roman-account))
 (def roman-user (->user roman-account))
 
 (def jacob-account {:email    "jacob@liberty-city.example"
                     :id       17
                     :nickname "Little Jacob"})
+(def jacob-id (:id jacob-account))
 (def jacob-user (->user jacob-account))
 (def jacob-json (->json jacob-account))
 
 (def dimitri-account {:email    "dimitri@liberty-city.example"
                       :id       99
                       :nickname "Dimitri Rascalov"})
-(def dimitri-user (->user dimitri-account))
 
 (def darko-account {:email    "darko@liberty-city.example"
                     :id       7
                     :nickname "Darko Brevic"})
-(def darko-user (->user darko-account))
 
 (def karen-account {:email    "karen@liberty-city.example"
                     :id       6
                     :nickname "Karen Daniels"})
-(def karen-user (->user karen-account))
 
 (def paper-contact-account {:email "paper-contact@liberty-city.example"
                             :id    5})
-(def paper-contact-user (->user paper-contact-account))
+(def paper-contact-id (:id paper-contact-account))

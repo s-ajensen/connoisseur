@@ -7,6 +7,7 @@
             [connoisseur.helpers.temp-dir :refer [with-temp-dir]]
             [connoisseur.migrations.20261126-recommendation :as recommendation]
             [connoisseur.migrations.20261127-session :as session]
+            [connoisseur.migrations.20261129-user :as user]
             [speclj.core :refer [around describe it should should-not]]))
 
 (defn- sqlite-config [dir]
@@ -42,4 +43,13 @@
   (it "drops the session table on the way down"
     (session/up)
     (session/down)
-    (should-not (table-exists? "session"))))
+    (should-not (table-exists? "session")))
+
+  (it "creates the user table on the way up"
+    (user/up)
+    (should (table-exists? "user")))
+
+  (it "drops the user table on the way down"
+    (user/up)
+    (user/down)
+    (should-not (table-exists? "user"))))

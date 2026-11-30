@@ -7,6 +7,7 @@
             [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.helpers.temp-dir :refer [with-temp-dir]]
             [connoisseur.main :as main]
+            [connoisseur.user :as user]
             [jsonista.core :as j]
             [org.httpkit.client :as client]
             [speclj.core :refer [around describe it should should=]])
@@ -21,9 +22,10 @@
     (.getLocalPort socket)))
 
 (defn- build-env []
-  {:port         *port*
-   :bind         "127.0.0.1"
-   :friendly-url (fake/read-url *fake*)})
+  {:port                  *port*
+   :bind                  "127.0.0.1"
+   :friendly-url          (fake/read-url *fake*)
+   :refresh-after-minutes 180})
 
 (def liberty-city-path (str "/recommendations/" gta/liberty-city-video))
 
@@ -79,7 +81,7 @@
             (doseq [account [gta/niko-account gta/roman-account
                              gta/dimitri-account]]
               (fake/add-account! fake account))
-            (fake/befriend! fake (:id gta/niko-account) (:id gta/roman-account))
+            (fake/befriend! fake gta/niko-id gta/roman-id)
             (binding [*dir*  dir
                       *port* (find-free-port)
                       *fake* fake]
@@ -99,6 +101,13 @@
       #(should= 204 (request-status :delete liberty-city-path
                       (log-in gta/roman-account)))))
 
+  (it "keeps the saved friend ids as a set, after restart"
+    (let [niko-secret (run-server #(log-in gta/niko-account))]
+      (run-server #(request :get "/recommendations" niko-secret))
+      (run-server
+        #(should= #{gta/roman-id}
+           (:friend-ids (user/by-id gta/niko-id))))))
+
   (it "shows a recommendation to a friend but not to a stranger, after restart"
     (let [[niko-secret roman-secret dimitri-secret]
           (run-server #(mapv log-in [gta/niko-account gta/roman-account
@@ -107,5 +116,5 @@
         #(should= 204 (request-status :put liberty-city-path roman-secret)))
       (run-server
         (fn []
-          (should= [(:id gta/roman-account)] (read-recommender-ids niko-secret))
+          (should= [gta/roman-id] (read-recommender-ids niko-secret))
           (should= [] (read-recommender-ids dimitri-secret)))))))
