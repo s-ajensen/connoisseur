@@ -30,15 +30,21 @@
                   :uri            uri
                   :headers        (if secret (->bearer secret) {})})))
 
-(defn- post-bytes [uri ^bytes body & {:keys [secret]}]
-  (web/handler {:request-method :post
+(defn- send-bytes [method uri ^bytes body & {:keys [secret]}]
+  (web/handler {:request-method method
                 :uri            uri
                 :headers        (merge {"content-type" "application/json"}
                                   (some-> secret ->bearer))
                 :body           (ByteArrayInputStream. body)}))
 
+(defn- post-bytes [uri body & options]
+  (apply send-bytes :post uri body options))
+
 (defn- post-json [uri body & options]
   (apply post-bytes uri (j/write-value-as-bytes body) options))
+
+(defn- put-json [uri body & options]
+  (apply send-bytes :put uri (j/write-value-as-bytes body) options))
 
 (defn- request-code [email]
   (post-json "/session/code" {:email email}))
@@ -52,6 +58,10 @@
 
 (defn- recommend [video-ids account]
   (post-json "/recommendations" {:videoIds video-ids}
+    :secret (some-> account start-session)))
+
+(defn- mark [status video-id account]
+  (put-json (str "/video-statuses/" video-id) {:status status}
     :secret (some-> account start-session)))
 
 (defn- generate-video-ids [n]
@@ -109,6 +119,7 @@
     (should= 401 (:status (request :get "/recommendations")))
     (should= 401 (:status (recommend [gta/liberty-city-video] nil)))
     (should= 401 (:status (withdraw gta/liberty-city-video nil)))
+    (should= 401 (:status (mark "seen" gta/liberty-city-video nil)))
     (should= 401 (:status (request :delete "/session"))))
 
   (it "answers 401 for a secret it does not know"
@@ -145,6 +156,19 @@
     (should= 400 (:status (withdraw "aLibertyCity" gta/niko-account)))
     (should= 400 (:status (recommend ["LibertyCit."] gta/niko-account)))
     (should= 400 (:status (recommend ["LibertyCity\n"] gta/niko-account))))
+
+  (it "answers 400 to a status it cannot read, storing nothing"
+    (let [video-id gta/liberty-city-video]
+      (should= 400 (:status (mark "watched" video-id gta/niko-account)))
+      (should= 400 (:status (mark nil video-id gta/niko-account)))
+      (should= 400 (:status (mark "seen" "LibertyCit." gta/niko-account)))
+      (should= [] (db/find :video-status))))
+
+  (it "answers 404 to a status for a video no friend recommended"
+    (request :get "/recommendations" :account gta/niko-account)
+    (should= 404
+      (:status (mark "seen" gta/liberty-city-video gta/niko-account)))
+    (should= [] (db/find :video-status)))
 
   (it "explains a malformed video id in JSON, echoing only the path"
     (let [response (withdraw "short" gta/niko-account)
@@ -267,6 +291,9 @@
     (recommend [gta/liberty-city-video] gta/roman-account)
     (with-redefs [time/now (constantly gta/noon)]
       (recommend [gta/bohan-bridge-video] gta/jacob-account))
+    (request :get "/recommendations" :account gta/niko-account)
+    (should= 204
+      (:status (mark "seen" gta/bohan-bridge-video gta/niko-account)))
     (let [response (request :get "/recommendations" :account gta/niko-account)]
       (should= 200 (:status response))
       (should-start-with "application/json" (read-content-type response))
@@ -274,10 +301,12 @@
                                   (gta/->json gta/roman-account)]
                 :recommendations [{:videoId       gta/bohan-bridge-video
                                    :friendId      gta/jacob-id
-                                   :recommendedAt "2026-11-27T12:00:00.250Z"}
+                                   :recommendedAt "2026-11-27T12:00:00.250Z"
+                                   :status        "seen"}
                                   {:videoId       gta/liberty-city-video
                                    :friendId      gta/roman-id
-                                   :recommendedAt "2026-11-27T04:10:00Z"}]
+                                   :recommendedAt "2026-11-27T04:10:00Z"
+                                   :status        nil}]
                 :ownVideoIds     []}
         (read-json response))))
 

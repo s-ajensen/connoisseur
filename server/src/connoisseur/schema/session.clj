@@ -6,6 +6,6 @@
    :id              {:type     :string
                      :strategy :pre-populated
                      :db       {:type "TEXT PRIMARY KEY"}}
-   :user-id         {:type :long}
-   :encrypted-token {:type :string}
-   :started-at      {:type :instant}})
+   :user-id         {:type :long :db {:column "user_id"}}
+   :encrypted-token {:type :string :db {:column "encrypted_token"}}
+   :started-at      {:type :instant :db {:column "started_at"}}})

@@ -1,5 +1,6 @@
 (ns connoisseur.recommendation-spec
   (:require [c3kit.apron.time :as time]
+            [c3kit.bucket.api :as db]
             [c3kit.bucket.spec-helperc :as helperc]
             [connoisseur.config :as config]
             [connoisseur.gta :as gta]
@@ -50,6 +51,14 @@
 
 (defn- list-recommender-ids [account now]
   (map :friend-id (get-in (list-for account now) [:body :recommendations])))
+
+(defn- mark [status video-id account]
+  (recommendation/web-mark
+    (build-request account :path {:video-id video-id} :body {:status status})))
+
+(defn- list-statuses [account]
+  (map (juxt :video-id :status)
+    (get-in (list-for account gta/morning) [:body :recommendations])))
 
 (defn- count-friendly-requests []
   (count (fake/read-requests *fake*)))
@@ -148,6 +157,15 @@
           (map :friend-id (get-in response [:body :recommendations]))))
       (should= gta/morning (:refreshed-at (user/by-id gta/niko-id))))
 
+    (it "answers 404 and marks nothing for a video no friend recommended"
+      (recommend [gta/liberty-city-video] gta/niko-account gta/morning)
+      (recommend [gta/bohan-bridge-video] gta/dimitri-account gta/morning)
+      (list-for gta/niko-account gta/morning)
+      (doseq [video-id [gta/liberty-city-video gta/bohan-bridge-video
+                        "RomansCabs1"]]
+        (should= {:status 404} (mark :seen video-id gta/niko-account)))
+      (should= [] (db/find :video-status)))
+
     (it "lists nothing for a caller with no friends"
       (should= nothing-recommended (list-for gta/darko-account gta/morning)))
 
@@ -197,7 +215,8 @@
                          :recommendations
                          [{:video-id       gta/liberty-city-video
                            :friend-id      gta/roman-id
-                           :recommended-at gta/morning}]
+                           :recommended-at gta/morning
+                           :status         nil}]
                          :own-video-ids []}}
         (list-for gta/niko-account gta/morning)))
 
@@ -252,12 +271,52 @@
                                            (gta/->user gta/roman-account)]
                          :recommendations [{:video-id       "ComradesBar"
                                             :friend-id      gta/roman-id
-                                            :recommended-at gta/evening}
+                                            :recommended-at gta/evening
+                                            :status         nil}
                                            {:video-id       "BurgerShot1"
                                             :friend-id      gta/jacob-id
-                                            :recommended-at gta/noon}
+                                            :recommended-at gta/noon
+                                            :status         nil}
                                            {:video-id       "CluckinBell"
                                             :friend-id      gta/roman-id
-                                            :recommended-at gta/morning}]
+                                            :recommended-at gta/morning
+                                            :status         nil}]
                          :own-video-ids   []}}
-        (list-for gta/niko-account gta/evening)))))
+        (list-for gta/niko-account gta/evening)))
+
+    (it "shows a caller the status they gave a friend's video"
+      (recommend [gta/liberty-city-video gta/bohan-bridge-video]
+        gta/roman-account gta/morning)
+      (list-for gta/niko-account gta/morning)
+      (should= {:status 204}
+        (mark :seen gta/liberty-city-video gta/niko-account))
+      (should= #{[gta/liberty-city-video :seen] [gta/bohan-bridge-video nil]}
+        (set (list-statuses gta/niko-account))))
+
+    (it "shows the status on each friend's recommendation of the video"
+      (recommend [gta/liberty-city-video] gta/roman-account gta/morning)
+      (recommend [gta/liberty-city-video] gta/jacob-account gta/morning)
+      (list-for gta/niko-account gta/morning)
+      (mark :skipped gta/liberty-city-video gta/niko-account)
+      (should= [[gta/liberty-city-video :skipped]
+                [gta/liberty-city-video :skipped]]
+        (list-statuses gta/niko-account)))
+
+    (it "keeps the latest status a caller gave a video"
+      (recommend [gta/liberty-city-video gta/bohan-bridge-video]
+        gta/roman-account gta/morning)
+      (list-for gta/niko-account gta/morning)
+      (mark :skipped gta/liberty-city-video gta/niko-account)
+      (mark :seen gta/liberty-city-video gta/niko-account)
+      (mark :seen gta/bohan-bridge-video gta/niko-account)
+      (mark :skipped gta/bohan-bridge-video gta/niko-account)
+      (should= #{[gta/liberty-city-video :seen]
+                 [gta/bohan-bridge-video :skipped]}
+        (set (list-statuses gta/niko-account))))
+
+    (it "never shows one caller the status another gave"
+      (recommend [gta/liberty-city-video] gta/niko-account gta/morning)
+      (list-for gta/roman-account gta/morning)
+      (mark :seen gta/liberty-city-video gta/roman-account)
+      (should= [[gta/liberty-city-video nil]]
+        (list-statuses gta/jacob-account)))))

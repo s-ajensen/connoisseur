@@ -86,7 +86,12 @@
    ["/recommendations/:video-id"
     {:middleware authenticated
      :parameters {:path recommendation/VideoPath}
-     :delete     recommendation/web-withdraw}]])
+     :delete     recommendation/web-withdraw}]
+   ["/video-statuses/:video-id"
+    {:middleware authenticated
+     :parameters {:path recommendation/VideoPath}
+     :put        {:parameters {:body recommendation/StatusReport}
+                  :handler    recommendation/web-mark}}]])
 
 (def handler
   (ring/ring-handler

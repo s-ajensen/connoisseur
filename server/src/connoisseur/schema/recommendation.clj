@@ -6,6 +6,6 @@
    :id             {:type     :string
                     :strategy :pre-populated
                     :db       {:type "TEXT PRIMARY KEY"}}
-   :user-id        {:type :long}
-   :video-id       {:type :string}
-   :recommended-at {:type :instant}})
+   :user-id        {:type :long :db {:column "user_id"}}
+   :video-id       {:type :string :db {:column "video_id"}}
+   :recommended-at {:type :instant :db {:column "recommended_at"}}})
