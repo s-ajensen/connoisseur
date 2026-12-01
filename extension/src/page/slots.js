@@ -59,7 +59,7 @@ async function fillSlot(watcher, { element }, videoId) {
   const video = await fetchVideoDetails(watcher.document, watcher.fetch, videoId);
   const data = video && isHidden(element) && tryToBuildTileData(template, video);
   if (data) {
-    watcher.placed.set(element, { videoId, data });
+    watcher.placed.set(element, { videoId, data, original: template });
     writeElementData(element, data);
   } else {
     watcher.placed.delete(element);
@@ -87,6 +87,13 @@ function keepPlacedVideos(watcher, changes) {
     if (readTileVideoId(readElementData(element)) !== placed.videoId) writeElementData(element, placed.data);
     else if (findSlotVideoId(element) === placed.videoId) showTile(element);
   }
+}
+
+function removePlacedVideo(watcher, element) {
+  const placed = watcher.placed.get(element);
+  if (!placed?.data) return;
+  watcher.placed.delete(element);
+  writeElementData(element, placed.original);
 }
 
 function showTile(element) {

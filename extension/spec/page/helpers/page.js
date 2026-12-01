@@ -2,9 +2,15 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { extensionDirectory } from "../../helpers/extension.js";
+import { extensionDirectory, readManifest } from "../../helpers/extension.js";
 
 const fixtureDirectory = new URL("../fixtures/", import.meta.url);
+const contentScripts = readManifest().content_scripts;
+const pageWorld = contentScripts.find((entry) => entry.world === "MAIN");
+const extensionWorld = contentScripts.find((entry) => entry.world !== "MAIN");
+
+export const watcherScripts = [...pageWorld.js, ...extensionWorld.js.filter((script) => script !== "page/run.js")];
+export const watcherStylesheets = extensionWorld.css;
 
 export function openPage(bodyHtml, { scripts = [], stylesheets = [], globals = {}, path = "/" } = {}) {
   const dom = new JSDOM(`<!doctype html><html><body>${bodyHtml}</body></html>`, {

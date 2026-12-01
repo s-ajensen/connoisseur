@@ -12,8 +12,8 @@ export function createFakeRuntime(recommendations = {}, { pickedVideoIds = [], o
       const sent = structuredClone(message);
       this.sentMessages.push(sent);
       if (sent.pickVideos) return Promise.resolve(choosePicks(pickedVideoIds, sent.pickVideos));
-      if (sent.isRecommended) return Promise.resolve(ownVideoIds && ownVideoIds.includes(sent.isRecommended));
-      if (sent.recommend || sent.unrecommend) return Promise.resolve(acceptChanges);
+      if (sent.whichRecommended) return Promise.resolve(chooseOwn(ownVideoIds, sent.whichRecommended));
+      if (sent.recommend || sent.unrecommend || sent.markVideo) return Promise.resolve(acceptChanges);
       return new Promise((resolve, reject) => {
         unanswered.add(reject);
         listener(sent, { id: this.id }, (response) => {
@@ -29,6 +29,10 @@ export function createFakeRuntime(recommendations = {}, { pickedVideoIds = [], o
       unanswered.clear();
     },
   };
+}
+
+function chooseOwn(ownVideoIds, videoIds) {
+  return ownVideoIds && videoIds.filter((videoId) => ownVideoIds.includes(videoId));
 }
 
 function choosePicks(pickedVideoIds, question) {

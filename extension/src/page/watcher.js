@@ -18,12 +18,14 @@ function watchPage({ document, runtime, schedule, fetch, random }) {
   };
   watcher.observer = new document.defaultView.MutationObserver((changes) => followChanges(watcher, changes));
   watcher.observer.observe(document, WATCHED_CHANGES);
+  document.addEventListener("click", (event) => followMenuPress(watcher, event), true);
   requestPass(watcher);
 }
 
 function followChanges(watcher, changes) {
   keepPlacedVideos(watcher, changes);
   dressRecommendButton(watcher);
+  showFriendlyMenu(watcher);
   requestPass(watcher);
 }
 
@@ -45,6 +47,7 @@ function runPass(watcher) {
   showRecommendButton(watcher);
   forgetOwnChanges(watcher);
   if (unasked.size > 0) askAbout(watcher, [...unasked]);
+  if (unasked.size > 0) askWhichRecommended(watcher, [...unasked]);
   fillSlots(watcher);
 }
 
@@ -73,6 +76,14 @@ function recordAnswers(watcher, videoIds, recommenders) {
   }
 }
 
+async function sendChange(watcher, message) {
+  try {
+    return await watcher.runtime.sendMessage(message);
+  } catch {
+    return false;
+  }
+}
+
 function isExtensionGone(runtime) {
   return !runtime.id;
 }
@@ -81,5 +92,6 @@ function stopWatching(watcher) {
   watcher.stopped = true;
   watcher.observer.disconnect();
   removeRecommenders(watcher.document);
+  removeFriendlyMenu(watcher);
   showEveryTile(watcher.document);
 }

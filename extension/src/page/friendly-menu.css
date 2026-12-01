@@ -1,0 +1,5 @@
+yt-list-item-view-model[connoisseur-menu-heading] {
+  border-top: 1px solid var(--yt-spec-10-percent-layer, rgb(128 128 128 / 0.3));
+  opacity: 0.6;
+  pointer-events: none;
+}

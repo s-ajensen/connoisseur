@@ -1,20 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { openPage, readFixture } from "./helpers/page.js";
+import { openPage, readFixture, watcherScripts } from "./helpers/page.js";
 import { createFakeRuntime } from "./helpers/fake-runtime.js";
 import { createManualSchedule } from "./helpers/manual-schedule.js";
-
-const PAGE_SCRIPTS = [
-  "page/placements.js",
-  "page/avatars.js",
-  "page/element-data.js",
-  "page/video-details.js",
-  "page/tile-data.js",
-  "page/slots.js",
-  "page/friendly-icon.js",
-  "page/recommend-button.js",
-  "page/watcher.js",
-];
 
 const homeTile = readFixture("home-tile");
 const subscriptionsTile = readFixture("subscriptions-tile");
@@ -30,7 +18,7 @@ const packie = { nickname: "Packie McReary", avatarUrl: "https://avatars.example
 const recommendations = { Bg9LC73_SDo: [niko, roman], nPEbCUHV5HM: [brucie], Sj_FRA8TM5g: [packie] };
 
 async function startOnPage(bodyHtml) {
-  const page = openPage(bodyHtml, { scripts: PAGE_SCRIPTS });
+  const page = openPage(bodyHtml, { scripts: watcherScripts });
   const runtime = createFakeRuntime(recommendations);
   const schedule = createManualSchedule();
   page.watchPage({ document: page.document, runtime, schedule });
@@ -94,7 +82,7 @@ describe("watchPage", () => {
   });
 
   it("shows nothing on a tile whose video id names a built-in object property", async () => {
-    const page = openPage(homeTile, { scripts: PAGE_SCRIPTS });
+    const page = openPage(homeTile, { scripts: watcherScripts });
     relinkTile(page, 0, "constructor");
     const schedule = createManualSchedule();
     page.watchPage({ document: page.document, runtime: createFakeRuntime(recommendations), schedule });
@@ -127,7 +115,7 @@ describe("watchPage", () => {
   });
 
   it("stops quietly when the extension reloads while an answer is on its way", async () => {
-    const page = openPage(homeTile, { scripts: PAGE_SCRIPTS });
+    const page = openPage(homeTile, { scripts: watcherScripts });
     const runtime = createFakeRuntime(recommendations);
     const schedule = createManualSchedule();
     page.watchPage({ document: page.document, runtime, schedule });
@@ -181,7 +169,7 @@ describe("watchPage", () => {
   });
 
   it("schedules no further pass because of the avatars it added itself", async () => {
-    const page = openPage(homeTile, { scripts: PAGE_SCRIPTS });
+    const page = openPage(homeTile, { scripts: watcherScripts });
     const schedule = createManualSchedule();
     page.watchPage({ document: page.document, runtime: createFakeRuntime(recommendations), schedule });
 
@@ -195,7 +183,7 @@ describe("watchPage", () => {
   });
 
   it("schedules no further pass because of the avatars it added to the preview", async () => {
-    const page = openPage(playingPreview, { scripts: PAGE_SCRIPTS });
+    const page = openPage(playingPreview, { scripts: watcherScripts });
     const schedule = createManualSchedule();
     page.watchPage({ document: page.document, runtime: createFakeRuntime(recommendations), schedule });
 

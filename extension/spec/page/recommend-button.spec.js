@@ -1,25 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { openPage } from "./helpers/page.js";
+import { openPage, watcherScripts } from "./helpers/page.js";
 import { createFakeRuntime } from "./helpers/fake-runtime.js";
 import { createManualSchedule } from "./helpers/manual-schedule.js";
 import { drawMenuLikeYouTube, watchPage, youtubeButtons } from "./helpers/watch-page.js";
 
-const SCRIPTS = [
-  "page-world/element-data.js",
-  "page/placements.js",
-  "page/avatars.js",
-  "page/element-data.js",
-  "page/video-details.js",
-  "page/tile-data.js",
-  "page/slots.js",
-  "page/friendly-icon.js",
-  "page/recommend-button.js",
-  "page/watcher.js",
-];
-
 async function watch({ path = "/watch?v=LibertyCity", ownVideoIds = [], acceptChanges = true } = {}) {
-  const page = openPage(watchPage, { scripts: SCRIPTS, path });
+  const page = openPage(watchPage, { scripts: watcherScripts, path });
   const { menu, written } = drawMenuLikeYouTube(page);
   const runtime = createFakeRuntime({}, { ownVideoIds, acceptChanges });
   const schedule = createManualSchedule();
@@ -120,7 +107,7 @@ describe("the recommend button", () => {
     page.document.body.insertAdjacentHTML("beforeend", "<span></span>");
     await schedule.settle();
 
-    assert.equal(runtime.sentMessages.filter((message) => message.isRecommended).length, 1);
+    assert.deepEqual(runtime.sentMessages, [{ whichRecommended: ["LibertyCity"] }]);
     assert.equal(written.length, 2);
   });
 

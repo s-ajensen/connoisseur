@@ -29,10 +29,10 @@ describe("the own videos listener", () => {
     assert.equal(await ask(null), "not handled");
   });
 
-  it("answers null about a video when nobody is logged in", async () => {
+  it("answers null about videos when nobody is logged in", async () => {
     const { ask } = start({ stored: {} });
 
-    assert.equal(await ask({ isRecommended: "LibertyCity" }), null);
+    assert.equal(await ask({ whichRecommended: ["LibertyCity"] }), null);
   });
 
   it("changes nothing when nobody is logged in", async () => {
@@ -56,11 +56,11 @@ describe("the own videos listener", () => {
     assert.equal("session" in storage.stored, false);
   });
 
-  it("answers whether the logged-in user recommended a video", async () => {
+  it("answers which of the videos the logged-in user recommended", async () => {
     const { ask } = start();
 
-    assert.equal(await ask({ isRecommended: "LibertyCity" }), true);
-    assert.equal(await ask({ isRecommended: "BohanBridge" }), false);
+    assert.deepEqual(await ask({ whichRecommended: ["BohanBridge", "LibertyCity"] }), ["LibertyCity"]);
+    assert.deepEqual(await ask({ whichRecommended: ["BohanBridge"] }), []);
   });
 
   it("recommends a video on the server and in the stored listing", async () => {
@@ -69,7 +69,7 @@ describe("the own videos listener", () => {
     assert.equal(await ask({ recommend: "BohanBridge" }), true);
     assert.deepEqual(calls, [["recommend", "niko-secret", ["BohanBridge"]]]);
     assert.deepEqual(storage.stored.listing.ownVideoIds, ["BohanBridge", "LibertyCity"]);
-    assert.equal(await ask({ isRecommended: "BohanBridge" }), true);
+    assert.deepEqual(await ask({ whichRecommended: ["BohanBridge"] }), ["BohanBridge"]);
   });
 
   it("un-recommends a video on the server and in the stored listing", async () => {

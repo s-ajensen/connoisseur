@@ -118,6 +118,20 @@ describe("the server client", () => {
     ]);
   });
 
+  it("marks a video with a status, with the session's secret", async () => {
+    answerWith(204);
+
+    assert.deepEqual(await server.markVideo("niko-secret", "LibertyCity", "skipped"), { status: 204 });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/video-statuses/LibertyCity`,
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer niko-secret" },
+        body: JSON.stringify({ status: "skipped" }),
+      },
+    ]);
+  });
+
   it("lists recommendations with the session's secret, answering the listing", async () => {
     const listing = { friends: [], recommendations: [], ownVideoIds: ["LibertyCity"] };
     answerWith(200, listing);

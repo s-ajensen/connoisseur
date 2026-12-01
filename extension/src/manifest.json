@@ -15,7 +15,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "css": ["page/avatars.css", "page/slots.css"],
+      "css": ["page/avatars.css", "page/slots.css", "page/friendly-menu.css"],
       "js": [
         "page/placements.js",
         "page/avatars.js",
@@ -24,7 +24,9 @@
         "page/tile-data.js",
         "page/slots.js",
         "page/friendly-icon.js",
+        "page/own-videos.js",
         "page/recommend-button.js",
+        "page/friendly-menu.js",
         "page/watcher.js",
         "page/run.js"
       ]

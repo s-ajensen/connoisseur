@@ -30,6 +30,11 @@ export async function unrecommend(secret, videoId) {
   return { status: response.status };
 }
 
+export async function markVideo(secret, videoId, status) {
+  const response = await send("PUT", `/video-statuses/${videoId}`, { secret, body: { status } });
+  return { status: response.status };
+}
+
 async function send(method, path, { body, secret } = {}) {
   try {
     return await fetch(serverUrl + path, {

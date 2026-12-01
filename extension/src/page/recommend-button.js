@@ -7,7 +7,7 @@ function showRecommendButton(watcher) {
   const menu = watcher.document.querySelector(WATCH_MENU_SELECTOR);
   const videoId = findWatchedVideoId(watcher.document);
   if (!menu || !videoId) return;
-  if (!watcher.ownVideos.has(videoId)) return askWhetherRecommended(watcher, videoId);
+  askWhichRecommended(watcher, [videoId]);
   const recommended = watcher.ownVideos.get(videoId);
   if (recommended === undefined) return;
   keepButtonInMenu(menu, recommended);
@@ -18,16 +18,6 @@ function findWatchedVideoId(document) {
   const { pathname, search } = document.location;
   const videoId = new URLSearchParams(search).get("v");
   return pathname === "/watch" && VIDEO_ID_PATTERN.test(videoId) ? videoId : null;
-}
-
-async function askWhetherRecommended(watcher, videoId) {
-  watcher.ownVideos.set(videoId, undefined);
-  try {
-    watcher.ownVideos.set(videoId, await watcher.runtime.sendMessage({ isRecommended: videoId }));
-    requestPass(watcher);
-  } catch {
-    if (isExtensionGone(watcher.runtime)) stopWatching(watcher);
-  }
 }
 
 function keepButtonInMenu(menu, recommended) {
@@ -66,32 +56,10 @@ function dressRecommendButton(watcher) {
   if (!recommended) showFriendlyIcon(button);
   if (watcher.pressable.has(button)) return;
   watcher.pressable.add(button);
-  button.addEventListener("click", () => pressRecommendButton(watcher));
+  button.addEventListener("click", () => toggleRecommended(watcher, findWatchedVideoId(watcher.document)));
 }
 
 function showFriendlyIcon(button) {
   const holder = button.querySelector(".ytIconWrapperHost .yt-icon-shape > div");
   if (holder && !hasFriendlyIcon(holder)) holder.replaceChildren(createFriendlyIcon(button.ownerDocument));
-}
-
-async function pressRecommendButton(watcher) {
-  const videoId = findWatchedVideoId(watcher.document);
-  const recommended = watcher.ownVideos.get(videoId);
-  if (typeof recommended !== "boolean") return;
-  showOwnVideo(watcher, videoId, !recommended);
-  const accepted = await sendOwnVideo(watcher, recommended ? { unrecommend: videoId } : { recommend: videoId });
-  if (!accepted) showOwnVideo(watcher, videoId, recommended);
-}
-
-function showOwnVideo(watcher, videoId, recommended) {
-  watcher.ownVideos.set(videoId, recommended);
-  requestPass(watcher);
-}
-
-async function sendOwnVideo(watcher, message) {
-  try {
-    return await watcher.runtime.sendMessage(message);
-  } catch {
-    return false;
-  }
 }

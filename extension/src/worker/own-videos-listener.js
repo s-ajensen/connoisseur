@@ -7,16 +7,17 @@ export function createOwnVideosListener({ storage, server, loadListing }) {
   };
 
   function chooseAnswer(message) {
-    if (typeof message?.isRecommended === "string") return () => isRecommended(message.isRecommended);
+    if (Array.isArray(message?.whichRecommended)) return () => findRecommended(message.whichRecommended);
     if (typeof message?.recommend === "string") return () => change(message.recommend, true);
     if (typeof message?.unrecommend === "string") return () => change(message.unrecommend, false);
     return null;
   }
 
-  async function isRecommended(videoId) {
+  async function findRecommended(videoIds) {
     const { session } = await storage.get("session");
     if (!session) return null;
-    return (await loadListing()).ownVideoIds.includes(videoId);
+    const { ownVideoIds } = await loadListing();
+    return videoIds.filter((videoId) => ownVideoIds.includes(videoId));
   }
 
   async function change(videoId, recommended) {
