@@ -1,17 +1,16 @@
-import { groupRecommenders } from "../recommendations/group-recommenders.js";
-
 const MAX_AGE_MS = 10 * 60 * 1000;
+const EMPTY_LISTING = { friends: [], recommendations: [], ownVideoIds: [] };
 
-export function createRecommendationsLoader({ storage, server, now }) {
+export function createListingLoader({ storage, server, now }) {
   let refreshing = null;
 
-  return async function loadRecommendations() {
+  return async function loadListing() {
     let stored = await read();
     if (isDue(stored)) {
       await (refreshing ??= refresh(stored.session).finally(() => (refreshing = null)));
       stored = await read();
     }
-    return isOwn(stored) ? groupRecommenders(stored.listing) : {};
+    return isOwn(stored) ? stored.listing : EMPTY_LISTING;
   };
 
   function read() {

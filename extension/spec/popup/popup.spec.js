@@ -134,6 +134,31 @@ describe("the popup", () => {
     assert.equal(document.getElementById("avatar").hidden, true);
   });
 
+  it("shows a quarter as the share of friends' videos until the user sets one", async () => {
+    const { document } = await openPopup({ stored: { session: { secret: "niko-secret", user: niko } } });
+
+    assert.equal(document.getElementById("share").value, "25");
+    assert.equal(document.getElementById("share-shown").textContent, "25%");
+  });
+
+  it("shows the share of friends' videos the user set earlier", async () => {
+    const { document } = await openPopup({ stored: { session: { secret: "niko-secret", user: niko }, share: 0.6 } });
+
+    assert.equal(document.getElementById("share").value, "60");
+    assert.equal(document.getElementById("share-shown").textContent, "60%");
+  });
+
+  it("keeps the share of friends' videos the user sets", async () => {
+    const { document, storage } = await openPopup({ stored: { session: { secret: "niko-secret", user: niko } } });
+
+    document.getElementById("share").value = "40";
+    document.getElementById("share").dispatchEvent(new document.defaultView.Event("input"));
+    await new Promise((resolve) => setTimeout(resolve));
+
+    assert.equal(storage.stored.share, 0.4);
+    assert.equal(document.getElementById("share-shown").textContent, "40%");
+  });
+
   it("signs out, forgets the session and asks for an email address", async () => {
     const { document, storage, server } = await openPopup({
       stored: { session: { secret: "niko-secret", user: niko } },

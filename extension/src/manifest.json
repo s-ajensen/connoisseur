@@ -19,9 +19,17 @@
       "js": [
         "page/placements.js",
         "page/avatars.js",
+        "page/video-details.js",
+        "page/tile-data.js",
+        "page/slots.js",
         "page/watcher.js",
         "page/run.js"
       ]
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["page-world/tile-data.js"],
+      "world": "MAIN"
     }
   ]
 }

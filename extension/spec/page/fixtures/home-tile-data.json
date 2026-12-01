@@ -1,0 +1,473 @@
+{
+  "content": {
+    "lockupViewModel": {
+      "contentImage": {
+        "thumbnailViewModel": {
+          "image": {
+            "sources": [
+              {
+                "url": "https://i.ytimg.com/vi/SHpwKqNsvRE/hq720.jpg",
+                "width": 360,
+                "height": 202
+              },
+              {
+                "url": "https://i.ytimg.com/vi/SHpwKqNsvRE/hq720.jpg",
+                "width": 720,
+                "height": 404
+              }
+            ]
+          },
+          "overlays": [
+            {
+              "thumbnailBottomOverlayViewModel": {
+                "progressBar": {
+                  "thumbnailOverlayProgressBarViewModel": {
+                    "startPercent": 10
+                  }
+                },
+                "badges": [
+                  {
+                    "thumbnailBadgeViewModel": {
+                      "text": "38:19",
+                      "badgeStyle": "opaque",
+                      "animationActivationTargetId": "SHpwKqNsvRE",
+                      "animationActivationEntityKey": "opaque",
+                      "lottieData": {
+                        "url": "opaque",
+                        "settings": {
+                          "loop": true,
+                          "autoplay": true
+                        }
+                      },
+                      "animatedText": "Now playing",
+                      "animationActivationEntitySelectorType": "opaque",
+                      "rendererContext": {
+                        "accessibilityContext": {
+                          "label": "38 minutes, 19 seconds"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "thumbnailHoverOverlayToggleActionsViewModel": {
+                "buttons": [
+                  {
+                    "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                        "buttonViewModel": {
+                          "iconName": "WATCH_LATER",
+                          "onTap": {
+                            "innertubeCommand": {
+                              "clickTrackingParams": "tracking",
+                              "commandMetadata": {
+                                "webCommandMetadata": {
+                                  "sendPost": true,
+                                  "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                                }
+                              },
+                              "playlistEditEndpoint": {
+                                "playlistId": "WL",
+                                "actions": [
+                                  {
+                                    "addedVideoId": "SHpwKqNsvRE",
+                                    "action": "ACTION_ADD_VIDEO"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "accessibilityText": "Watch later",
+                          "style": "opaque",
+                          "trackingParams": "tracking",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "opaque",
+                          "state": "opaque"
+                        }
+                      },
+                      "toggledButtonViewModel": {
+                        "buttonViewModel": {
+                          "iconName": "CHECK",
+                          "onTap": {
+                            "innertubeCommand": {
+                              "clickTrackingParams": "tracking",
+                              "commandMetadata": {
+                                "webCommandMetadata": {
+                                  "sendPost": true,
+                                  "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                                }
+                              },
+                              "playlistEditEndpoint": {
+                                "playlistId": "WL",
+                                "actions": [
+                                  {
+                                    "action": "opaque",
+                                    "removedVideoId": "SHpwKqNsvRE"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "accessibilityText": "Added",
+                          "style": "opaque",
+                          "trackingParams": "tracking",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "opaque",
+                          "state": "opaque"
+                        }
+                      },
+                      "isToggled": false,
+                      "trackingParams": "tracking"
+                    }
+                  },
+                  {
+                    "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                        "buttonViewModel": {
+                          "iconName": "ADD_TO_QUEUE_TAIL",
+                          "onTap": {
+                            "innertubeCommand": {
+                              "clickTrackingParams": "tracking",
+                              "commandMetadata": {
+                                "webCommandMetadata": {
+                                  "sendPost": true
+                                }
+                              },
+                              "signalServiceEndpoint": {
+                                "signal": "CLIENT_SIGNAL",
+                                "actions": [
+                                  {
+                                    "clickTrackingParams": "tracking",
+                                    "addToPlaylistCommand": {
+                                      "openMiniplayer": true,
+                                      "videoId": "SHpwKqNsvRE",
+                                      "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                      "onCreateListCommand": {
+                                        "clickTrackingParams": "tracking",
+                                        "commandMetadata": {
+                                          "webCommandMetadata": {
+                                            "sendPost": true,
+                                            "apiUrl": "/youtubei/v1/playlist/create"
+                                          }
+                                        },
+                                        "createPlaylistServiceEndpoint": {
+                                          "videoIds": [
+                                            "SHpwKqNsvRE"
+                                          ],
+                                          "params": "CAQ%3D"
+                                        }
+                                      },
+                                      "videoIds": [
+                                        "SHpwKqNsvRE"
+                                      ],
+                                      "videoCommand": {
+                                        "clickTrackingParams": "tracking",
+                                        "commandMetadata": {
+                                          "webCommandMetadata": {
+                                            "url": "/watch?v=SHpwKqNsvRE&pp=ugUEEgJlbg%3D%3D",
+                                            "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                            "rootVe": 3832
+                                          }
+                                        },
+                                        "watchEndpoint": {
+                                          "videoId": "SHpwKqNsvRE",
+                                          "playerParams": "preview-token-for-SHpwKqNsvRE",
+                                          "ustreamerConfig": "KgYKBBICZW4=",
+                                          "watchEndpointSupportedOnesieConfig": {
+                                            "html5PlaybackOnesieConfig": {
+                                              "commonConfig": {
+                                                "url": "https://playback.example/initplayback?id=SHpwKqNsvRE"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "accessibilityText": "Add to queue",
+                          "style": "opaque",
+                          "trackingParams": "tracking",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "opaque",
+                          "state": "opaque"
+                        }
+                      },
+                      "toggledButtonViewModel": {
+                        "buttonViewModel": {
+                          "iconName": "CHECK",
+                          "accessibilityText": "Added",
+                          "style": "opaque",
+                          "trackingParams": "tracking",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "opaque",
+                          "state": "opaque"
+                        }
+                      },
+                      "isToggled": false,
+                      "trackingParams": "tracking"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "lockupMetadataViewModel": {
+          "title": {
+            "content": "The Greatest GTA Protagonist I've Ever Seen"
+          },
+          "image": {
+            "decoratedAvatarViewModel": {
+              "avatar": {
+                "avatarViewModel": {
+                  "image": {
+                    "sources": [
+                      {
+                        "url": "https://yt3.ggpht.com/ytc/AIdro_mrCC_H-TTETbq4jVn5JL-LYQmEpEl2TvNpBkx6Tho9dQ=s68-c-k-c0x00ffffff-no-rj",
+                        "width": 68,
+                        "height": 68
+                      }
+                    ]
+                  },
+                  "avatarImageSize": "AVATAR_SIZE_M"
+                }
+              },
+              "a11yLabel": "Go to channel Vicious TNT",
+              "rendererContext": {
+                "commandContext": {
+                  "onTap": {
+                    "innertubeCommand": {
+                      "clickTrackingParams": "tracking",
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@ViciousTNT",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCVDui-WLDMKh6azbxpNqMfw",
+                        "canonicalBaseUrl": "/@ViciousTNT"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "metadata": {
+            "contentMetadataViewModel": {
+              "metadataRows": [
+                {
+                  "metadataParts": [
+                    {
+                      "text": {
+                        "content": "Vicious TNT",
+                        "commandRuns": [
+                          {
+                            "startIndex": 0,
+                            "length": 11,
+                            "onTap": {
+                              "innertubeCommand": {
+                                "clickTrackingParams": "tracking",
+                                "commandMetadata": {
+                                  "webCommandMetadata": {
+                                    "url": "/@ViciousTNT",
+                                    "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                                    "rootVe": 3611,
+                                    "apiUrl": "/youtubei/v1/browse"
+                                  }
+                                },
+                                "browseEndpoint": {
+                                  "browseId": "UCVDui-WLDMKh6azbxpNqMfw",
+                                  "canonicalBaseUrl": "/@ViciousTNT"
+                                }
+                              }
+                            }
+                          }
+                        ],
+                        "styleRuns": [
+                          {
+                            "startIndex": 0,
+                            "length": 11,
+                            "weightLabel": "FONT_WEIGHT_NORMAL"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": {
+                        "content": "1.5M"
+                      },
+                      "accessibilityLabel": "1.5 million views",
+                      "leadingIcon": {
+                        "name": "PLAY_ARROW_OUTLINED",
+                        "height": 12,
+                        "width": 12
+                      }
+                    },
+                    {
+                      "text": {
+                        "content": "2y ago"
+                      },
+                      "accessibilityLabel": "2 years ago"
+                    }
+                  ]
+                }
+              ],
+              "delimiter": " "
+            }
+          },
+          "menuButton": {
+            "buttonViewModel": {
+              "iconName": "MORE_VERT",
+              "onTap": {
+                "innertubeCommand": {
+                  "showSheetCommand": "menu for SHpwKqNsvRE"
+                }
+              }
+            }
+          }
+        }
+      },
+      "contentId": "SHpwKqNsvRE",
+      "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+      "itemPlayback": {
+        "inlinePlayerData": {
+          "onSelect": {
+            "innertubeCommand": {
+              "clickTrackingParams": "tracking",
+              "commandMetadata": {
+                "webCommandMetadata": {
+                  "url": "/watch?v=SHpwKqNsvRE&pp=ugUEEgJlbg%3D%3D",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                }
+              },
+              "watchEndpoint": {
+                "videoId": "SHpwKqNsvRE",
+                "params": "opaque",
+                "playerParams": "preview-token-for-SHpwKqNsvRE",
+                "ustreamerConfig": "KgYKBBICZW4=",
+                "watchEndpointSupportedOnesieConfig": {
+                  "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                      "url": "https://playback.example/initplayback?id=SHpwKqNsvRE"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "onVisible": {
+            "innertubeCommand": {
+              "clickTrackingParams": "tracking",
+              "commandMetadata": {
+                "webCommandMetadata": {
+                  "url": "/watch?v=SHpwKqNsvRE&pp=preview-token-for-SHpwKqNsvRE",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                }
+              },
+              "watchEndpoint": {
+                "videoId": "SHpwKqNsvRE",
+                "playerParams": "preview-token-for-SHpwKqNsvRE",
+                "playerExtraUrlParams": [
+                  {
+                    "key": "inline",
+                    "value": "1"
+                  }
+                ],
+                "ustreamerConfig": "KgYKBBICZW4=",
+                "watchEndpointSupportedOnesieConfig": {
+                  "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                      "url": "https://playback.example/initplayback?id=SHpwKqNsvRE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "themedPalette": {
+        "lightThemePalette": {
+          "baseBackground": 1
+        },
+        "darkThemePalette": {
+          "baseBackground": 2
+        }
+      },
+      "rendererContext": {
+        "loggingContext": {
+          "loggingDirectives": {
+            "trackingParams": "tracking",
+            "visibility": {
+              "types": "12"
+            }
+          }
+        },
+        "accessibilityContext": {
+          "label": "The Greatest GTA Protagonist I've Ever Seen 38 minutes"
+        },
+        "commandContext": {
+          "onTap": {
+            "innertubeCommand": {
+              "clickTrackingParams": "tracking",
+              "commandMetadata": {
+                "webCommandMetadata": {
+                  "url": "/watch?v=SHpwKqNsvRE&pp=ugUEEgJlbg%3D%3D",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                }
+              },
+              "watchEndpoint": {
+                "videoId": "SHpwKqNsvRE",
+                "params": "opaque",
+                "playerParams": "preview-token-for-SHpwKqNsvRE",
+                "ustreamerConfig": "KgYKBBICZW4=",
+                "watchEndpointSupportedOnesieConfig": {
+                  "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                      "url": "https://playback.example/initplayback?id=SHpwKqNsvRE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "trackingParams": "tracking",
+  "onFocusEffect": {
+    "onFocusStyle": "ON_FOCUS_STYLE_BACKGROUND",
+    "onFocusColor": {
+      "lightTheme": 566854213,
+      "darkTheme": 734626373
+    },
+    "textPrimaryColor": {
+      "lightTheme": 4281736714,
+      "darkTheme": 4294634720
+    },
+    "textSecondaryColor": {
+      "lightTheme": 4285419834,
+      "darkTheme": 4292723372
+    },
+    "touchResponseColor": {
+      "lightTheme": 566854213,
+      "darkTheme": 734626373
+    }
+  }
+}

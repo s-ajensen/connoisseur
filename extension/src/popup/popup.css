@@ -111,6 +111,20 @@ button.quiet {
   font-weight: 500;
 }
 
+#share-setting {
+  display: flex;
+  align-self: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+#share {
+  align-self: stretch;
+  padding: 0;
+  accent-color: #ff0033;
+}
+
 #sign-out {
   align-self: stretch;
   margin-top: 32px;

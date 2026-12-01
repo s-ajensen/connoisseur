@@ -15,7 +15,7 @@ const listing = {
 };
 
 describe("the manifest's service worker", () => {
-  it("answers the friends who recommended the asked videos, from the extension's storage", async () => {
+  it("answers recommenders and picks videos from the listing in the extension's storage", async () => {
     const listeners = [];
     globalThis.chrome = {
       runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } },
@@ -28,5 +28,12 @@ describe("the manifest's service worker", () => {
     });
 
     assert.deepEqual(response, { LibertyCity: [roman] });
+
+    const picked = await new Promise((resolve) => {
+      const pickVideos = { tiles: 4, filled: 0, shownVideoIds: [] };
+      listeners.forEach((listener) => listener({ pickVideos }, {}, resolve));
+    });
+
+    assert.deepEqual(picked, ["LibertyCity"]);
   });
 });

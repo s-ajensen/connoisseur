@@ -1,7 +1,11 @@
+import { groupRecommenders } from "../recommendations/group-recommenders.js";
 import * as server from "../server.js";
-import { createRecommendationsLoader } from "./recommendations-loader.js";
+import { createListingLoader } from "./listing-loader.js";
+import { createPicksListener } from "./picks-listener.js";
 import { createRecommendersListener } from "./recommenders-listener.js";
 
-const loadRecommendations = createRecommendationsLoader({ storage: chrome.storage.local, server, now: Date.now });
+const storage = chrome.storage.local;
+const loadListing = createListingLoader({ storage, server, now: Date.now });
 
-chrome.runtime.onMessage.addListener(createRecommendersListener(loadRecommendations));
+chrome.runtime.onMessage.addListener(createRecommendersListener(async () => groupRecommenders(await loadListing())));
+chrome.runtime.onMessage.addListener(createPicksListener({ loadListing, storage, now: Date.now, random: Math.random }));

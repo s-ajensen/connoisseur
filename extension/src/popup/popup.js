@@ -1,3 +1,5 @@
+import { readShare } from "../settings.js";
+
 const VIEWS = ["email-form", "code-form", "profile"];
 
 const CODE_REQUEST_MESSAGES = {
@@ -16,6 +18,8 @@ export async function showPopup(popup) {
   document.getElementById("code-form").addEventListener("submit", (event) => handle(event, logIn, popup));
   document.getElementById("start-over").addEventListener("click", (event) => handle(event, startOver, popup));
   document.getElementById("sign-out").addEventListener("click", (event) => handle(event, signOut, popup));
+  document.getElementById("share").addEventListener("input", (event) => handle(event, setShare, popup));
+  showShare(document, await readShare(storage));
 
   const { session, pendingEmail } = await storage.get(["session", "pendingEmail"]);
   if (session) showProfile(document, session.user);
@@ -56,6 +60,18 @@ async function signOut({ document, storage, server }) {
   if (status !== 204 && status !== 401) return say(document, "Could not sign out. Try again.");
   await storage.remove("session");
   showView(document, "email-form");
+}
+
+async function setShare({ document, storage }) {
+  const share = Number(document.getElementById("share").value) / 100;
+  await storage.set({ share });
+  showShare(document, share);
+}
+
+function showShare(document, share) {
+  const percent = Math.round(share * 100);
+  document.getElementById("share").value = percent;
+  document.getElementById("share-shown").textContent = `${percent}%`;
 }
 
 function showCodeForm(document, email) {

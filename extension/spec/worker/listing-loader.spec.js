@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createFakeStorage } from "../helpers/fake-storage.js";
-import { createRecommendationsLoader } from "../../src/worker/recommendations-loader.js";
+import { createListingLoader } from "../../src/worker/listing-loader.js";
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const noon = Date.parse("2026-11-27T12:00:00Z");
@@ -21,6 +21,7 @@ function list(videoId, friend) {
 
 const romansListing = list("LibertyCity", roman);
 const jacobsListing = list("BohanBridge", jacob);
+const nothing = { friends: [], recommendations: [], ownVideoIds: [] };
 
 function store(listing, { user = niko, fetchedAt = noon } = {}) {
   return { ...listing, userId: user.id, fetchedAt };
@@ -35,15 +36,15 @@ function createLoader({ stored = {}, answer = { status: 0, listing: null }, now 
       return answer;
     },
   };
-  const load = createRecommendationsLoader({ storage, server, now: () => now });
+  const load = createListingLoader({ storage, server, now: () => now });
   return { load, storage, asked };
 }
 
-describe("the recommendations loader", () => {
-  it("answers no recommendations and asks the server nothing when nobody is logged in", async () => {
+describe("the listing loader", () => {
+  it("answers an empty listing and asks the server nothing when nobody is logged in", async () => {
     const { load, asked } = createLoader({ stored: { listing: store(romansListing) } });
 
-    assert.deepEqual(await load(), {});
+    assert.deepEqual(await load(), nothing);
     assert.deepEqual(asked, []);
   });
 
@@ -53,14 +54,14 @@ describe("the recommendations loader", () => {
       answer: { status: 401, listing: null },
     });
 
-    assert.deepEqual(await load(), {});
+    assert.deepEqual(await load(), nothing);
     assert.equal("session" in storage.stored, false);
   });
 
   it("answers nothing when it cannot reach the server and has no listing stored", async () => {
     const { load, storage } = createLoader({ stored: { session: nikoSession } });
 
-    assert.deepEqual(await load(), {});
+    assert.deepEqual(await load(), nothing);
     assert.deepEqual(storage.stored, { session: nikoSession });
   });
 
@@ -68,17 +69,18 @@ describe("the recommendations loader", () => {
     const old = store(romansListing, { fetchedAt: noon - TEN_MINUTES });
     const { load, storage } = createLoader({ stored: { session: nikoSession, listing: old } });
 
-    assert.deepEqual(await load(), { LibertyCity: [roman] });
+    assert.deepEqual(await load(), old);
     assert.deepEqual(storage.stored, { session: nikoSession, listing: old });
   });
 
   it("answers from a listing stored less than ten minutes ago without asking the server", async () => {
+    const fresh = store(romansListing, { fetchedAt: noon - TEN_MINUTES + 1 });
     const { load, asked } = createLoader({
-      stored: { session: nikoSession, listing: store(romansListing, { fetchedAt: noon - TEN_MINUTES + 1 }) },
+      stored: { session: nikoSession, listing: fresh },
       answer: { status: 200, listing: jacobsListing },
     });
 
-    assert.deepEqual(await load(), { LibertyCity: [roman] });
+    assert.deepEqual(await load(), fresh);
     assert.deepEqual(asked, []);
   });
 
@@ -88,7 +90,7 @@ describe("the recommendations loader", () => {
       answer: { status: 200, listing: jacobsListing },
     });
 
-    assert.deepEqual(await load(), { BohanBridge: [jacob] });
+    assert.deepEqual(await load(), store(jacobsListing));
     assert.deepEqual(asked, ["niko-secret"]);
     assert.deepEqual(storage.stored.listing, store(jacobsListing));
   });
@@ -99,7 +101,7 @@ describe("the recommendations loader", () => {
       answer: { status: 200, listing: jacobsListing },
     });
 
-    assert.deepEqual(await load(), { BohanBridge: [jacob] });
+    assert.deepEqual(await load(), store(jacobsListing));
     assert.deepEqual(asked, ["niko-secret"]);
   });
 
@@ -108,7 +110,7 @@ describe("the recommendations loader", () => {
       stored: { session: nikoSession, listing: store(romansListing, { user: roman }) },
     });
 
-    assert.deepEqual(await load(), {});
+    assert.deepEqual(await load(), nothing);
   });
 
   it("asks the server once for questions that arrive together", async () => {
@@ -119,7 +121,7 @@ describe("the recommendations loader", () => {
 
     const answers = await Promise.all([load(), load(), load()]);
 
-    assert.deepEqual(answers, [{ LibertyCity: [roman] }, { LibertyCity: [roman] }, { LibertyCity: [roman] }]);
+    assert.deepEqual(answers, [store(romansListing), store(romansListing), store(romansListing)]);
     assert.deepEqual(asked, ["niko-secret"]);
   });
 });

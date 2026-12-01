@@ -4,7 +4,14 @@ import { openPage, readFixture } from "./helpers/page.js";
 import { createFakeRuntime } from "./helpers/fake-runtime.js";
 import { createManualSchedule } from "./helpers/manual-schedule.js";
 
-const PAGE_SCRIPTS = ["page/placements.js", "page/avatars.js", "page/watcher.js"];
+const PAGE_SCRIPTS = [
+  "page/placements.js",
+  "page/avatars.js",
+  "page/video-details.js",
+  "page/tile-data.js",
+  "page/slots.js",
+  "page/watcher.js",
+];
 
 const homeTile = readFixture("home-tile");
 const subscriptionsTile = readFixture("subscriptions-tile");
@@ -46,7 +53,7 @@ function finishMicrotasks() {
 }
 
 function readAskedVideoIds(runtime) {
-  return runtime.sentMessages.map((message) => message.videoIds);
+  return runtime.sentMessages.filter((message) => message.videoIds).map((message) => message.videoIds);
 }
 
 function appendTiles(page, ...tiles) {

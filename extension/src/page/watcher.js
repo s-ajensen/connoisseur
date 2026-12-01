@@ -1,10 +1,13 @@
 const WATCHED_CHANGES = { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] };
 
-function watchPage({ document, runtime, schedule }) {
+function watchPage({ document, runtime, schedule, fetch, random }) {
   const watcher = {
     document,
     runtime,
     schedule,
+    fetch,
+    random,
+    slotsAskedAbout: 0,
     answers: new Map(),
     asked: new Set(),
     passWaiting: false,
@@ -32,6 +35,7 @@ function runPass(watcher) {
   }
   forgetOwnChanges(watcher);
   if (unasked.size > 0) askAbout(watcher, [...unasked]);
+  fillSlots(watcher);
 }
 
 function forgetOwnChanges(watcher) {
