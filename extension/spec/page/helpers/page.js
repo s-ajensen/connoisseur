@@ -6,9 +6,9 @@ import { extensionDirectory } from "../../helpers/extension.js";
 
 const fixtureDirectory = new URL("../fixtures/", import.meta.url);
 
-export function openPage(bodyHtml, { scripts = [], stylesheets = [], globals = {} } = {}) {
+export function openPage(bodyHtml, { scripts = [], stylesheets = [], globals = {}, path = "/" } = {}) {
   const dom = new JSDOM(`<!doctype html><html><body>${bodyHtml}</body></html>`, {
-    url: "https://www.youtube.com/",
+    url: `https://www.youtube.com${path}`,
     runScripts: "outside-only",
   });
   Object.assign(dom.window, globals);

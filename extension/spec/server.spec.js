@@ -90,6 +90,34 @@ describe("the server client", () => {
     ]);
   });
 
+  it("recommends videos with the session's secret", async () => {
+    answerWith(204);
+
+    assert.deepEqual(await server.recommend("niko-secret", ["LibertyCity"]), { status: 204 });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/recommendations`,
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer niko-secret" },
+        body: JSON.stringify({ videoIds: ["LibertyCity"] }),
+      },
+    ]);
+  });
+
+  it("un-recommends a video with the session's secret", async () => {
+    answerWith(204);
+
+    assert.deepEqual(await server.unrecommend("niko-secret", "LibertyCity"), { status: 204 });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/recommendations/LibertyCity`,
+        method: "DELETE",
+        headers: { Authorization: "Bearer niko-secret" },
+        body: undefined,
+      },
+    ]);
+  });
+
   it("lists recommendations with the session's secret, answering the listing", async () => {
     const listing = { friends: [], recommendations: [], ownVideoIds: ["LibertyCity"] };
     answerWith(200, listing);

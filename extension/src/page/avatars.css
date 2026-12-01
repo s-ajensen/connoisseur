@@ -1,5 +1,6 @@
 connoisseur-recommenders {
   all: initial;
+  visibility: inherit;
   position: absolute;
   inset: 0;
   container-type: size;

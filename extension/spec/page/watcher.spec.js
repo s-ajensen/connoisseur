@@ -7,9 +7,12 @@ import { createManualSchedule } from "./helpers/manual-schedule.js";
 const PAGE_SCRIPTS = [
   "page/placements.js",
   "page/avatars.js",
+  "page/element-data.js",
   "page/video-details.js",
   "page/tile-data.js",
   "page/slots.js",
+  "page/friendly-icon.js",
+  "page/recommend-button.js",
   "page/watcher.js",
 ];
 

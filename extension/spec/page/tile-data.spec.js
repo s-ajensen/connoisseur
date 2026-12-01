@@ -25,6 +25,38 @@ function build(given = template) {
   return JSON.parse(JSON.stringify(openPage("", { scripts: ["page/tile-data.js"] }).buildTileData(given, video)));
 }
 
+function giveMenu(...entries) {
+  const given = structuredClone(template);
+  const { menuButton } = given.content.lockupViewModel.metadata.lockupMetadataViewModel;
+  menuButton.buttonViewModel.onTap.innertubeCommand.showSheetCommand = {
+    panelLoadingStrategy: { inlineContent: { sheetViewModel: { content: { listViewModel: { listItems: entries } } } } },
+  };
+  return given;
+}
+
+function describeEntry(title, innertubeCommand) {
+  return { listItemViewModel: { title: { content: title }, rendererContext: { commandContext: { onTap: { innertubeCommand } } } } };
+}
+
+function listMenuEntries(built) {
+  const { menuButton } = built.content.lockupViewModel.metadata.lockupMetadataViewModel;
+  const { innertubeCommand } = menuButton.buttonViewModel.onTap;
+  return innertubeCommand.showSheetCommand.panelLoadingStrategy.inlineContent.sheetViewModel.content.listViewModel.listItems.map(
+    (entry) => ({
+      title: entry.listItemViewModel.title.content,
+      command: entry.listItemViewModel.rendererContext.commandContext.onTap.innertubeCommand,
+    }),
+  );
+}
+
+const addToQueue = describeEntry("Add to queue", {
+  signalServiceEndpoint: { actions: [{ addToPlaylistCommand: { videoId: templateVideoId } }] },
+});
+const share = describeEntry("Share", {
+  shareEntityServiceEndpoint: { serializedShareEntity: encodeURIComponent(btoa(`\n\x0b${templateVideoId}`)) },
+});
+const notInterested = describeEntry("Not interested", { feedbackEndpoint: { feedbackToken: "token-for-the-copied-tile" } });
+
 function findBottomOverlay(lockup) {
   return lockup.contentImage.thumbnailViewModel.overlays.map((overlay) => overlay.thumbnailBottomOverlayViewModel).find(Boolean);
 }
@@ -56,12 +88,25 @@ describe("buildTileData", () => {
     assert.equal(innertubeCommand.commandMetadata.webCommandMetadata.url, "/watch?v=LibertyCity");
   });
 
-  it("drops the copied tile's menu, colours and watch progress", () => {
+  it("drops the copied tile's colours and watch progress", () => {
     const { lockupViewModel } = build().content;
 
-    assert.equal("menuButton" in lockupViewModel.metadata.lockupMetadataViewModel, false);
     assert.equal("themedPalette" in lockupViewModel, false);
     assert.equal("progressBar" in findBottomOverlay(lockupViewModel), false);
+  });
+
+  it("drops the menu when no entry in it names the video", () => {
+    const { lockupViewModel } = build(giveMenu(notInterested)).content;
+
+    assert.equal("menuButton" in lockupViewModel.metadata.lockupMetadataViewModel, false);
+  });
+
+  it("keeps the menu entries that name the video, and points them at the new video", () => {
+    const [queue, shared, ...others] = listMenuEntries(build(giveMenu(addToQueue, notInterested, share)));
+
+    assert.deepEqual([queue.title, shared.title, others.length], ["Add to queue", "Share", 0]);
+    assert.equal(queue.command.signalServiceEndpoint.actions[0].addToPlaylistCommand.videoId, "LibertyCity");
+    assert.equal(atob(decodeURIComponent(shared.command.shareEntityServiceEndpoint.serializedShareEntity)), "\n\x0bLibertyCity");
   });
 
   it("shows the new video's thumbnail and length", () => {

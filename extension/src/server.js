@@ -20,6 +20,16 @@ export async function listRecommendations(secret) {
   return { status: response.status, listing: response.status === 200 ? await response.json() : null };
 }
 
+export async function recommend(secret, videoIds) {
+  const response = await send("POST", "/recommendations", { secret, body: { videoIds } });
+  return { status: response.status };
+}
+
+export async function unrecommend(secret, videoId) {
+  const response = await send("DELETE", `/recommendations/${videoId}`, { secret });
+  return { status: response.status };
+}
+
 async function send(method, path, { body, secret } = {}) {
   try {
     return await fetch(serverUrl + path, {

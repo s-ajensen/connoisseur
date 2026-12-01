@@ -1,20 +1,19 @@
 const SLOT_SELECTOR = 'ytd-browse[page-subtype="home"] ytd-rich-item-renderer[rendered-from-rich-grid]';
 const SLOT_LINK_SELECTOR = "a.ytLockupViewModelContentImage";
-const FILLED_ATTRIBUTE = "connoisseur-video";
+const SETTLED_ATTRIBUTE = "connoisseur-settled";
+const STOPPED_ATTRIBUTE = "connoisseur-stopped";
 
 async function fillSlots(watcher) {
   const slots = findSlots(watcher.document);
-  if (slots.length === watcher.slotsAskedAbout || !knowsRecommenders(watcher, slots)) return;
-  watcher.slotsAskedAbout = slots.length;
-  const open = slots.filter((slot) => isOpen(watcher, slot));
+  const newSlots = slots.filter((slot) => !watcher.knownSlots.has(slot.element));
+  if (newSlots.length === 0 || !knowsRecommenders(watcher, newSlots)) return;
+  newSlots.forEach((slot) => watcher.knownSlots.add(slot.element));
+  const open = newSlots.filter((slot) => isOpen(watcher, slot));
   for (const videoId of await pickVideos(watcher, slots)) {
-    if (open.length === 0) return;
+    if (open.length === 0) break;
     fillSlot(watcher, takeAtRandom(watcher, open), videoId);
   }
-}
-
-function knowsRecommenders(watcher, slots) {
-  return slots.every((slot) => watcher.answers.has(slot.videoId));
+  newSlots.filter((slot) => !watcher.placed.has(slot.element)).forEach((slot) => showTile(slot.element));
 }
 
 function findSlots(document) {
@@ -29,22 +28,21 @@ function findSlotVideoId(element) {
   return link ? findVideoId(link) : null;
 }
 
-function isOpen(watcher, slot) {
-  return !isFilled(slot) && !(watcher.answers.get(slot.videoId)?.length > 0);
+function knowsRecommenders(watcher, slots) {
+  return slots.every((slot) => watcher.answers.has(slot.videoId));
 }
 
-function isFilled(slot) {
-  return slot.element.hasAttribute(FILLED_ATTRIBUTE);
+function isOpen(watcher, slot) {
+  return !(watcher.answers.get(slot.videoId)?.length > 0);
 }
 
 async function pickVideos(watcher, slots) {
-  const pickVideos = {
-    tiles: slots.length,
-    filled: slots.filter(isFilled).length,
-    shownVideoIds: slots.map((slot) => slot.videoId),
-  };
+  const placed = slots.map((slot) => watcher.placed.get(slot.element)).filter(Boolean);
+  const shownVideoIds = new Set([...slots, ...placed].map(({ videoId }) => videoId));
   try {
-    return await watcher.runtime.sendMessage({ pickVideos });
+    return await watcher.runtime.sendMessage({
+      pickVideos: { tiles: slots.length, filled: placed.length, shownVideoIds: [...shownVideoIds] },
+    });
   } catch {
     return [];
   }
@@ -55,32 +53,46 @@ function takeAtRandom(watcher, slots) {
 }
 
 async function fillSlot(watcher, { element }, videoId) {
-  const template = readTileData(element);
+  const template = readElementData(element);
   if (!template) return;
-  element.setAttribute(FILLED_ATTRIBUTE, videoId);
+  watcher.placed.set(element, { videoId });
   const video = await fetchVideoDetails(watcher.document, watcher.fetch, videoId);
-  if (!video || !tryToShow(element, template, video)) element.removeAttribute(FILLED_ATTRIBUTE);
-}
-
-function tryToShow(element, template, video) {
-  try {
-    writeTileData(element, buildTileData(template, video));
-    return true;
-  } catch {
-    return false;
+  const data = video && isHidden(element) && tryToBuildTileData(template, video);
+  if (data) {
+    watcher.placed.set(element, { videoId, data });
+    writeElementData(element, data);
+  } else {
+    watcher.placed.delete(element);
+    showTile(element);
   }
 }
 
-function readTileData(element) {
-  let data = null;
-  const receive = (event) => (data = JSON.parse(event.detail));
-  element.addEventListener("connoisseur-tile-data", receive);
-  element.dispatchEvent(new element.ownerDocument.defaultView.CustomEvent("connoisseur-read-tile", { bubbles: true }));
-  element.removeEventListener("connoisseur-tile-data", receive);
-  return data;
+function isHidden(element) {
+  return element.ownerDocument.defaultView.getComputedStyle(element).visibility === "hidden";
 }
 
-function writeTileData(element, data) {
-  const { CustomEvent } = element.ownerDocument.defaultView;
-  element.dispatchEvent(new CustomEvent("connoisseur-write-tile", { bubbles: true, detail: JSON.stringify(data) }));
+function tryToBuildTileData(template, video) {
+  try {
+    return buildTileData(template, video);
+  } catch {
+    return null;
+  }
+}
+
+function keepPlacedVideos(watcher, changes) {
+  const changed = new Set(changes.map((change) => change.target.closest?.(SLOT_SELECTOR)));
+  for (const element of changed) {
+    const placed = watcher.placed.get(element);
+    if (!placed?.data) continue;
+    if (readTileVideoId(readElementData(element)) !== placed.videoId) writeElementData(element, placed.data);
+    else if (findSlotVideoId(element) === placed.videoId) showTile(element);
+  }
+}
+
+function showTile(element) {
+  element.setAttribute(SETTLED_ATTRIBUTE, "");
+}
+
+function showEveryTile(document) {
+  document.documentElement.setAttribute(STOPPED_ATTRIBUTE, "");
 }

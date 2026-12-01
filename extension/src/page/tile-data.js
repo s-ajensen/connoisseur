@@ -3,13 +3,15 @@ const LENGTH_BADGE_STYLE = "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT";
 const WATCH_ADDRESS_PATTERN = /^(\/watch\?v=[A-Za-z0-9_-]{11}).*$/;
 
 function buildTileData(template, video) {
-  const templateVideoId = template.content.lockupViewModel.contentId;
-  const data = JSON.parse(JSON.stringify(template).replaceAll(templateVideoId, video.videoId));
+  const templateVideoId = readTileVideoId(template);
+  const data = JSON.parse(JSON.stringify(template), (key, value) =>
+    typeof value === "string" ? renameVideo(value, templateVideoId, video.videoId) : value,
+  );
   forgetTemplateVideo(data);
   const lockup = data.content.lockupViewModel;
   const metadata = lockup.metadata.lockupMetadataViewModel;
   delete lockup.themedPalette;
-  delete metadata.menuButton;
+  keepMenuEntriesAbout(metadata, video.videoId);
   showThumbnail(lockup.contentImage.thumbnailViewModel, video);
   showTitle(lockup, metadata, video.title);
   showChannel(metadata, video.channel);
@@ -17,11 +19,50 @@ function buildTileData(template, video) {
   return data;
 }
 
+function readTileVideoId(data) {
+  return data?.content?.lockupViewModel?.contentId;
+}
+
+function renameVideo(text, from, to) {
+  if (text.includes(from)) return text.replaceAll(from, to);
+  const decoded = decodeBase64(text);
+  return decoded?.includes(from) ? encodeBase64(decoded.replaceAll(from, to)) : text;
+}
+
+function decodeBase64(text) {
+  try {
+    return atob(decodeURIComponent(text).replaceAll("-", "+").replaceAll("_", "/"));
+  } catch {
+    return null;
+  }
+}
+
+function encodeBase64(bytes) {
+  return encodeURIComponent(btoa(bytes).replaceAll("+", "-").replaceAll("/", "_"));
+}
+
 function forgetTemplateVideo(node) {
   if (node === null || typeof node !== "object") return;
   for (const key of PER_VIDEO_KEYS) delete node[key];
   if (typeof node.url === "string") node.url = node.url.replace(WATCH_ADDRESS_PATTERN, "$1");
   Object.values(node).forEach(forgetTemplateVideo);
+}
+
+function keepMenuEntriesAbout(metadata, videoId) {
+  const lists = findEntryLists(metadata.menuButton);
+  for (const list of lists) list.listItems = list.listItems.filter((entry) => namesVideo(entry, videoId));
+  if (lists.every((list) => list.listItems.length === 0)) delete metadata.menuButton;
+}
+
+function findEntryLists(node) {
+  if (node === null || typeof node !== "object") return [];
+  const own = Array.isArray(node.listItems) ? [node] : [];
+  return [...own, ...Object.values(node).flatMap(findEntryLists)];
+}
+
+function namesVideo(node, videoId) {
+  if (typeof node === "string") return node.includes(videoId) || Boolean(decodeBase64(node)?.includes(videoId));
+  return node !== null && typeof node === "object" && Object.values(node).some((child) => namesVideo(child, videoId));
 }
 
 function showThumbnail(thumbnail, video) {

@@ -7,14 +7,23 @@ function watchPage({ document, runtime, schedule, fetch, random }) {
     schedule,
     fetch,
     random,
-    slotsAskedAbout: 0,
+    knownSlots: new WeakSet(),
+    placed: new WeakMap(),
+    ownVideos: new Map(),
+    pressable: new WeakSet(),
     answers: new Map(),
     asked: new Set(),
     passWaiting: false,
     stopped: false,
   };
-  watcher.observer = new document.defaultView.MutationObserver(() => requestPass(watcher));
+  watcher.observer = new document.defaultView.MutationObserver((changes) => followChanges(watcher, changes));
   watcher.observer.observe(document, WATCHED_CHANGES);
+  requestPass(watcher);
+}
+
+function followChanges(watcher, changes) {
+  keepPlacedVideos(watcher, changes);
+  dressRecommendButton(watcher);
   requestPass(watcher);
 }
 
@@ -33,6 +42,7 @@ function runPass(watcher) {
     showRecommenders(placement, watcher.answers.get(videoId) ?? []);
     if (needsAsking(watcher, videoId)) unasked.add(videoId);
   }
+  showRecommendButton(watcher);
   forgetOwnChanges(watcher);
   if (unasked.size > 0) askAbout(watcher, [...unasked]);
   fillSlots(watcher);
@@ -71,4 +81,5 @@ function stopWatching(watcher) {
   watcher.stopped = true;
   watcher.observer.disconnect();
   removeRecommenders(watcher.document);
+  showEveryTile(watcher.document);
 }
