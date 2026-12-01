@@ -15,6 +15,11 @@ export async function logOut(secret) {
   return { status: response.status };
 }
 
+export async function listRecommendations(secret) {
+  const response = await send("GET", "/recommendations", { secret });
+  return { status: response.status, listing: response.status === 200 ? await response.json() : null };
+}
+
 async function send(method, path, { body, secret } = {}) {
   try {
     return await fetch(serverUrl + path, {

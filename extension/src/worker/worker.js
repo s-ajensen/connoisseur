@@ -1,8 +1,7 @@
+import * as server from "../server.js";
+import { createRecommendationsLoader } from "./recommendations-loader.js";
 import { createRecommendersListener } from "./recommenders-listener.js";
 
-chrome.runtime.onMessage.addListener(createRecommendersListener(loadBundledRecommendations));
+const loadRecommendations = createRecommendationsLoader({ storage: chrome.storage.local, server, now: Date.now });
 
-async function loadBundledRecommendations() {
-  const response = await fetch(chrome.runtime.getURL("recommendations.json"));
-  return response.json();
-}
+chrome.runtime.onMessage.addListener(createRecommendersListener(loadRecommendations));

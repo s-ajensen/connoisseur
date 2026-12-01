@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { extensionDirectory } from "../helpers/extension.js";
+import { createFakeStorage } from "../helpers/fake-storage.js";
 import {
   click,
   createFakeServer,
-  createFakeStorage,
   listShownViews,
   openPopupDocument,
   readMessage,

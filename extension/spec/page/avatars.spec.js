@@ -117,6 +117,16 @@ describe("showRecommenders", () => {
     assert.deepEqual(readShown(thumbnail), { friends: [niko], more: [] });
   });
 
+  it("shows a friend without an avatar as a plain circle, loading no picture", () => {
+    const { page, thumbnail } = openTile();
+    const jacobWithoutAvatar = { nickname: "Little Jacob", avatarUrl: null };
+
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [jacobWithoutAvatar]);
+
+    assert.equal(findShown(thumbnail).querySelector("img.avatar").hasAttribute("src"), false);
+    assert.equal(findShown(thumbnail).querySelector(".label").textContent, "Little Jacob");
+  });
+
   it("shows every friend when three recommended the video", () => {
     const { page, thumbnail } = openTile();
 

@@ -1,34 +1,32 @@
-import { describe, it, before } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { extensionDirectory, readManifest } from "../helpers/extension.js";
+import { createFakeStorage } from "../helpers/fake-storage.js";
 
-const bundledRecommendations = JSON.parse(readFileSync(new URL("recommendations.json", extensionDirectory), "utf8"));
-const listeners = [];
+const niko = { id: 1, nickname: "Niko Bellic", avatarUrl: null };
+const roman = { id: 2184, nickname: "Roman Bellic", avatarUrl: "https://avatars.example/roman.jpg" };
 
-function installFakeChrome() {
-  globalThis.chrome = {
-    runtime: {
-      getURL: (path) => new URL(path, extensionDirectory).href,
-      onMessage: { addListener: (listener) => listeners.push(listener) },
-    },
-  };
-  globalThis.fetch = async (url) => ({ json: async () => JSON.parse(readFileSync(new URL(url), "utf8")) });
-}
+const listing = {
+  userId: niko.id,
+  fetchedAt: Date.now(),
+  friends: [roman],
+  recommendations: [{ videoId: "LibertyCity", friendId: roman.id, recommendedAt: "2026-11-27T04:10:00Z", status: null }],
+  ownVideoIds: [],
+};
 
 describe("the manifest's service worker", () => {
-  before(async () => {
-    installFakeChrome();
+  it("answers the friends who recommended the asked videos, from the extension's storage", async () => {
+    const listeners = [];
+    globalThis.chrome = {
+      runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } },
+      storage: { local: createFakeStorage({ session: { secret: "niko-secret", user: niko }, listing }) },
+    };
     await import(new URL(readManifest().background.service_worker, extensionDirectory));
-  });
-
-  it("answers the bundled recommenders of the asked videos", async () => {
-    const [recommendedId] = Object.keys(bundledRecommendations);
 
     const response = await new Promise((resolve) => {
-      listeners.forEach((listener) => listener({ videoIds: [recommendedId, "LibertyCity"] }, {}, resolve));
+      listeners.forEach((listener) => listener({ videoIds: ["LibertyCity", "BohanBridge"] }, {}, resolve));
     });
 
-    assert.deepEqual(response, { [recommendedId]: bundledRecommendations[recommendedId] });
+    assert.deepEqual(response, { LibertyCity: [roman] });
   });
 });

@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { extensionDirectory, readManifest } from "../helpers/extension.js";
-import { createFakeStorage, listShownViews, openPopupDocument } from "./helpers/popup.js";
+import { createFakeStorage } from "../helpers/fake-storage.js";
+import { listShownViews, openPopupDocument } from "./helpers/popup.js";
 
 describe("the manifest's popup", () => {
   it("shows who is logged in from the extension's storage when it runs", async () => {

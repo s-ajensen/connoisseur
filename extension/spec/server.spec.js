@@ -33,12 +33,19 @@ describe("the server client", () => {
     assert.deepEqual(await server.requestCode("niko@liberty-city.example"), { status: 0 });
     assert.deepEqual(await server.logIn("niko@liberty-city.example", "12345678"), { status: 0, session: null });
     assert.deepEqual(await server.logOut("niko-secret"), { status: 0 });
+    assert.deepEqual(await server.listRecommendations("niko-secret"), { status: 0, listing: null });
   });
 
   it("answers no session when the server refuses the code", async () => {
     answerWith(403);
 
     assert.deepEqual(await server.logIn("niko@liberty-city.example", "12345678"), { status: 403, session: null });
+  });
+
+  it("answers no listing when the server does not know the session", async () => {
+    answerWith(401);
+
+    assert.deepEqual(await server.listRecommendations("niko-secret"), { status: 401, listing: null });
   });
 
   it("asks the server to send a code to an email address", async () => {
@@ -77,6 +84,21 @@ describe("the server client", () => {
       {
         url: `${server.serverUrl}/session`,
         method: "DELETE",
+        headers: { Authorization: "Bearer niko-secret" },
+        body: undefined,
+      },
+    ]);
+  });
+
+  it("lists recommendations with the session's secret, answering the listing", async () => {
+    const listing = { friends: [], recommendations: [], ownVideoIds: ["LibertyCity"] };
+    answerWith(200, listing);
+
+    assert.deepEqual(await server.listRecommendations("niko-secret"), { status: 200, listing });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/recommendations`,
+        method: "GET",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,
       },

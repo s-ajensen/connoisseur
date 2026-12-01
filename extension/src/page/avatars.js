@@ -40,7 +40,7 @@ function createRow(document, friends) {
 function createFriend(document, friend) {
   const avatar = createElement(document, "img", "avatar");
   avatar.alt = "";
-  avatar.src = friend.avatarUrl;
+  if (friend.avatarUrl) avatar.src = friend.avatarUrl;
   const element = createElement(document, "div", "friend");
   element.append(avatar, createLabel(document, friend.nickname));
   return element;
