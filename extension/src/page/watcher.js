@@ -10,6 +10,7 @@ function watchPage({ document, runtime, schedule, fetch, random }) {
     knownSlots: new WeakSet(),
     placed: new WeakMap(),
     ownVideos: new Map(),
+    markedSeen: new Set(),
     pressable: new WeakSet(),
     answers: new Map(),
     asked: new Set(),
@@ -45,6 +46,7 @@ function runPass(watcher) {
     if (needsAsking(watcher, videoId)) unasked.add(videoId);
   }
   showRecommendButton(watcher);
+  markWatchedVideoSeen(watcher);
   forgetOwnChanges(watcher);
   if (unasked.size > 0) askAbout(watcher, [...unasked]);
   if (unasked.size > 0) askWhichRecommended(watcher, [...unasked]);

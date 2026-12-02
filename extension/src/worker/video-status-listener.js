@@ -1,4 +1,4 @@
-export function createVideoStatusListener({ storage, server }) {
+export function createVideoStatusListener({ storage, server, loadListing }) {
   return (message, sender, sendResponse) => {
     if (typeof message?.markVideo !== "string") return false;
     mark(message.markVideo, message.status).then(sendResponse);
@@ -7,12 +7,17 @@ export function createVideoStatusListener({ storage, server }) {
 
   async function mark(videoId, status) {
     const { session } = await storage.get("session");
-    if (!session) return false;
+    if (!session || !(await needsMarking(videoId, status))) return false;
     const answer = await server.markVideo(session.secret, videoId, status);
     if (answer.status === 401) await storage.remove("session");
     if (answer.status !== 204) return false;
     await keepInListing(videoId, status);
     return true;
+  }
+
+  async function needsMarking(videoId, status) {
+    const { recommendations } = await loadListing();
+    return recommendations.some((recommendation) => recommendation.videoId === videoId && recommendation.status !== status);
   }
 
   async function keepInListing(videoId, status) {

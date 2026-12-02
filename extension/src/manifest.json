@@ -25,6 +25,7 @@
         "page/slots.js",
         "page/friendly-icon.js",
         "page/own-videos.js",
+        "page/watched-video.js",
         "page/recommend-button.js",
         "page/friendly-menu.js",
         "page/watcher.js",

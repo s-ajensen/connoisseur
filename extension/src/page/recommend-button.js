@@ -14,12 +14,6 @@ function showRecommendButton(watcher) {
   dressRecommendButton(watcher);
 }
 
-function findWatchedVideoId(document) {
-  const { pathname, search } = document.location;
-  const videoId = new URLSearchParams(search).get("v");
-  return pathname === "/watch" && VIDEO_ID_PATTERN.test(videoId) ? videoId : null;
-}
-
 function keepButtonInMenu(menu, recommended) {
   const data = readElementData(menu);
   if (!Array.isArray(data?.topLevelButtons)) return;

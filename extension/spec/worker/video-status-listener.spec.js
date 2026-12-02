@@ -20,7 +20,7 @@ function start({ stored = { session, listing }, status = 204 } = {}) {
   const storage = createFakeStorage(structuredClone(stored));
   const calls = [];
   const server = { markVideo: async (...given) => (calls.push(given), { status }) };
-  const listener = createVideoStatusListener({ storage, server });
+  const listener = createVideoStatusListener({ storage, server, loadListing: async () => storage.stored.listing });
   const ask = (message) =>
     new Promise((resolve) => {
       if (!listener(message, {}, resolve)) resolve("not handled");
@@ -47,6 +47,21 @@ describe("the video status listener", () => {
     assert.deepEqual(calls, []);
   });
 
+  it("tells the server nothing about a video no friend recommended", async () => {
+    const { ask, calls } = start();
+
+    assert.equal(await ask({ markVideo: "RomansCabs1", status: "seen" }), false);
+    assert.deepEqual(calls, []);
+  });
+
+  it("tells the server nothing about a video that already has the status", async () => {
+    const { ask, calls } = start();
+    await ask({ markVideo: "LibertyCity", status: "seen" });
+
+    assert.equal(await ask({ markVideo: "LibertyCity", status: "seen" }), false);
+    assert.equal(calls.length, 1);
+  });
+
   it("answers false and keeps the listing when the server refuses", async () => {
     const { ask, storage } = start({ status: 404 });
 
@@ -67,5 +82,14 @@ describe("the video status listener", () => {
     assert.equal(await ask({ markVideo: "LibertyCity", status: "skipped" }), true);
     assert.deepEqual(calls, [["niko-secret", "LibertyCity", "skipped"]]);
     assert.deepEqual(readStatuses(storage), ["skipped", "skipped", null]);
+  });
+
+  it("marks a skipped video as seen when the later report says so", async () => {
+    const { ask, storage, calls } = start();
+    await ask({ markVideo: "LibertyCity", status: "skipped" });
+
+    assert.equal(await ask({ markVideo: "LibertyCity", status: "seen" }), true);
+    assert.deepEqual(calls.at(-1), ["niko-secret", "LibertyCity", "seen"]);
+    assert.deepEqual(readStatuses(storage), ["seen", "seen", null]);
   });
 });

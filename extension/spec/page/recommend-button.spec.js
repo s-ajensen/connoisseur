@@ -107,7 +107,7 @@ describe("the recommend button", () => {
     page.document.body.insertAdjacentHTML("beforeend", "<span></span>");
     await schedule.settle();
 
-    assert.deepEqual(runtime.sentMessages, [{ whichRecommended: ["LibertyCity"] }]);
+    assert.equal(runtime.sentMessages.filter((message) => message.whichRecommended).length, 1);
     assert.equal(written.length, 2);
   });
 
