@@ -6,7 +6,7 @@
             [connoisseur.gta :as gta]
             [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.schema.full :as full]
-            [connoisseur.session :as session]
+            [connoisseur.session :as sut]
             [connoisseur.user :as user]
             [speclj.core :refer [around context describe it
                                  should-not-contain should=]])
@@ -27,7 +27,7 @@
   {:status 200 :body (:user request)})
 
 (defn- call-wrapped [authorization]
-  ((session/wrap-authenticate respond-with-user)
+  ((sut/wrap-authenticate respond-with-user)
    (build-request authorization)))
 
 (defn- read-thrown-data [f]
@@ -48,7 +48,7 @@
           (it))))))
 
 (defn- request-code [email & {:keys [language]}]
-  (session/web-request-code
+  (sut/web-request-code
     {:headers    (cond-> {} language (assoc "accept-language" language))
      :parameters {:body {:email email}}}))
 
@@ -63,21 +63,21 @@
   (str (subs code 0 4) "-" (subs code 4)))
 
 (defn- start [account code]
-  (session/web-start
+  (sut/web-start
     {:parameters {:body {:email (:email account) :code code}}}))
 
 (defn- log-in [account]
   (get-in (start account (read-mailed-code account)) [:body :secret]))
 
 (defn- end [secret]
-  ((session/wrap-authenticate session/web-end)
+  ((sut/wrap-authenticate sut/web-end)
    (build-request (->bearer secret))))
 
 (defn- respond-with-self [request]
   {:status 200 :body (friendly/find-self (:user request))})
 
 (defn- call-unauthorized-wrapped [secret]
-  ((session/wrap-authenticate (session/wrap-unauthorized respond-with-self))
+  ((sut/wrap-authenticate (sut/wrap-unauthorized respond-with-self))
    (build-request (->bearer secret))))
 
 (describe "session"
@@ -85,29 +85,29 @@
 
   (context "storage"
     (it "finds no auth for a secret it never issued"
-      (should= nil (session/find-auth "unknown-secret")))
+      (should= nil (sut/find-auth "unknown-secret")))
 
     (it "ends nothing when there is no session"
-      (should= nil (session/end! "unknown-secret")))
+      (should= nil (sut/end! "unknown-secret")))
 
     (it "finds no auth once the session ends"
-      (let [secret (session/start! gta/niko-auth gta/morning)]
-        (session/end! secret)
-        (should= nil (session/find-auth secret))))
+      (let [secret (sut/start! gta/niko-auth gta/morning)]
+        (sut/end! secret)
+        (should= nil (sut/find-auth secret))))
 
     (it "finds the auth a session started with"
       (should= gta/niko-auth
-        (session/find-auth (session/start! gta/niko-auth gta/morning))))
+        (sut/find-auth (sut/start! gta/niko-auth gta/morning))))
 
     (it "keeps every session of one user"
-      (let [first-secret (session/start! gta/niko-auth gta/morning)
+      (let [first-secret (sut/start! gta/niko-auth gta/morning)
             other-auth   (assoc gta/niko-auth :token "niko-second-token")
-            other-secret (session/start! other-auth gta/morning)]
-        (should= gta/niko-auth (session/find-auth first-secret))
-        (should= other-auth (session/find-auth other-secret))))
+            other-secret (sut/start! other-auth gta/morning)]
+        (should= gta/niko-auth (sut/find-auth first-secret))
+        (should= other-auth (sut/find-auth other-secret))))
 
     (it "stores the user id and start time, but not the secret or token"
-      (let [secret (session/start! gta/niko-auth gta/morning)
+      (let [secret (sut/start! gta/niko-auth gta/morning)
             stored (db/ffind :session)]
         (should= [gta/niko-id gta/morning]
           ((juxt :user-id :started-at) stored))
@@ -119,19 +119,19 @@
       (should= {:status 401} (call-wrapped nil)))
 
     (it "refuses a request with another scheme"
-      (let [secret (session/start! gta/niko-auth gta/morning)]
+      (let [secret (sut/start! gta/niko-auth gta/morning)]
         (should= {:status 401} (call-wrapped (str "Basic " secret)))))
 
     (it "refuses a secret it does not know"
       (should= {:status 401} (call-wrapped (->bearer "unknown-secret"))))
 
     (it "refuses a session stored under another user id"
-      (let [secret (session/start! gta/niko-auth gta/morning)]
+      (let [secret (sut/start! gta/niko-auth gta/morning)]
         (db/tx (assoc (db/ffind :session) :user-id gta/roman-id))
         (should= {:status 401} (call-wrapped (->bearer secret)))))
 
     (it "hands the caller's auth to the handler"
-      (let [secret (session/start! gta/niko-auth gta/morning)]
+      (let [secret (sut/start! gta/niko-auth gta/morning)]
         (should= {:status 200 :body gta/niko-auth}
           (call-wrapped (->bearer secret))))))
 
@@ -144,11 +144,11 @@
         (fake/fail-requests! *fake* 503)
         (should= (assoc unavailable :status 503)
           (read-thrown-data #(call-unauthorized-wrapped secret)))
-        (should= gta/niko-id (:id (session/find-auth secret)))))
+        (should= gta/niko-id (:id (sut/find-auth secret)))))
 
     (it "answers 401 and ends the session when Friendly rejects its token"
       (let [secret (log-in gta/niko-account)]
-        (fake/revoke! *fake* (session/find-auth secret))
+        (fake/revoke! *fake* (sut/find-auth secret))
         (should= {:status 401} (call-unauthorized-wrapped secret))
         (should= [] (db/find :session))))
 
@@ -201,7 +201,7 @@
           (should= 201 status)
           (should= (gta/->user gta/roman-account) (:user body))
           (should= gta/roman-id
-            (:id (session/find-auth (:secret body))))))
+            (:id (sut/find-auth (:secret body))))))
 
       (it "saves the user's nickname and avatar address at login"
         (log-in gta/roman-account)
@@ -224,9 +224,9 @@
       (it "keeps the first session when the user logs in again"
         (let [first-secret (log-in gta/niko-account)
               other-secret (log-in gta/niko-account)]
-          (should= gta/niko-id (:id (session/find-auth first-secret)))
+          (should= gta/niko-id (:id (sut/find-auth first-secret)))
           (should= gta/niko-id
-            (:id (session/find-auth other-secret))))))
+            (:id (sut/find-auth other-secret))))))
 
     (context "web-end"
       (it "throws unavailable and keeps the session when Friendly is down"
@@ -234,11 +234,11 @@
           (fake/fail-requests! *fake* 503)
           (should= (assoc unavailable :status 503)
             (read-thrown-data #(end secret)))
-          (should= gta/niko-id (:id (session/find-auth secret)))))
+          (should= gta/niko-id (:id (sut/find-auth secret)))))
 
       (it "logs the token out of Friendly and ends the session"
         (let [secret (log-in gta/niko-account)
-              auth   (session/find-auth secret)]
+              auth   (sut/find-auth secret)]
           (should= {:status 204} (end secret))
           (should= unauthorized
             (read-thrown-data #(friendly/find-self auth)))

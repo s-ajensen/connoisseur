@@ -54,10 +54,6 @@
                     :id       7
                     :nickname "Darko Brevic"})
 
-(def karen-account {:email    "karen@liberty-city.example"
-                    :id       6
-                    :nickname "Karen Daniels"})
-
 (def paper-contact-account {:email "paper-contact@liberty-city.example"
                             :id    5})
 (def paper-contact-id (:id paper-contact-account))

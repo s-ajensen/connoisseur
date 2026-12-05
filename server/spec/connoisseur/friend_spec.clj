@@ -2,7 +2,7 @@
   (:require [c3kit.apron.time :as time]
             [c3kit.bucket.spec-helperc :as helperc]
             [connoisseur.config :as config]
-            [connoisseur.friend :as friend]
+            [connoisseur.friend :as sut]
             [connoisseur.gta :as gta]
             [connoisseur.helpers.fake-friendly :as fake]
             [connoisseur.schema.full :as full]
@@ -18,7 +18,7 @@
 
 (defn- list-for [account now]
   (with-redefs [time/now (constantly now)]
-    (friend/web-list {:user (log-in account)})))
+    (sut/web-list {:user (log-in account)})))
 
 (defn- list-friend-ids [account now]
   (map :id (get-in (list-for account now) [:body :friends])))

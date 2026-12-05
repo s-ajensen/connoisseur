@@ -1,22 +1,23 @@
 {:paths ["src" "resources"]
- :deps {org.clojure/clojure {:mvn/version "1.12.6"}
-        http-kit/http-kit {:mvn/version "2.8.1"}
-        metosin/reitit-ring {:mvn/version "0.11.0"}
-        metosin/reitit-malli {:mvn/version "0.11.0"}
-        metosin/malli {:mvn/version "0.20.4"}
-        metosin/muuntaja {:mvn/version "0.6.12"}
-        metosin/jsonista {:mvn/version "1.0.1"}
-        com.cleancoders.c3kit/apron {:mvn/version "3.0.1"}
-        com.cleancoders.c3kit/bucket {:mvn/version "3.0.0"}
-        com.github.seancorfield/next.jdbc {:mvn/version "1.3.1070"}
-        org.xerial/sqlite-jdbc {:mvn/version "3.50.2.0"}
-        com.mchange/c3p0 {:mvn/version "0.11.2"}}
+ :deps  {org.clojure/clojure               {:mvn/version "1.12.6"}
+         http-kit/http-kit                 {:mvn/version "2.8.1"}
+         metosin/reitit-ring               {:mvn/version "0.11.0"}
+         metosin/reitit-malli              {:mvn/version "0.11.0"}
+         metosin/malli                     {:mvn/version "0.20.4"}
+         metosin/muuntaja                  {:mvn/version "0.6.12"}
+         metosin/jsonista                  {:mvn/version "1.0.1"}
+         com.cleancoders.c3kit/apron       {:mvn/version "3.0.1"}
+         com.cleancoders.c3kit/bucket      {:mvn/version "3.0.0"}
+         com.github.seancorfield/next.jdbc {:mvn/version "1.3.1070"}
+         org.xerial/sqlite-jdbc            {:mvn/version "3.50.2.0"}
+         com.mchange/c3p0                  {:mvn/version "0.11.2"}}
  :aliases
- {:run {:main-opts ["-m" "connoisseur.main"]}
-  :migrate {:main-opts ["-m" "c3kit.bucket.migration"]}
-  :spec {:extra-paths ["spec"]
-         :extra-deps {speclj/speclj {:mvn/version "3.13.0"}}
-         :jvm-opts
-         ["-Dcom.mchange.v2.log.MLog=fallback"
-          "-Dcom.mchange.v2.log.FallbackMLog.DEFAULT_CUTOFF_LEVEL=WARNING"]
-         :main-opts ["-m" "speclj.main" "-c"]}}}
+ {:run         {:main-opts ["-m" "connoisseur.main"]}
+  :migrate     {:main-opts ["-m" "c3kit.bucket.migration"]}
+  :spec        {:extra-paths ["spec"]
+                :extra-deps  {speclj/speclj {:mvn/version "3.13.0"}}
+                :jvm-opts
+                ["-Dcom.mchange.v2.log.MLog=fallback"
+                 "-Dcom.mchange.v2.log.FallbackMLog.DEFAULT_CUTOFF_LEVEL=WARNING"]
+                :main-opts   ["-m" "speclj.main" "-c" "-t" "~integration"]}
+  :integration {:main-opts ["-m" "speclj.main" "-c" "-t" "integration"]}}}

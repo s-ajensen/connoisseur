@@ -8,6 +8,12 @@ Records and serves YT recommendations between friends.
 clojure -M:spec
 ```
 
+Integration specs start the real services on a temporary SQLite database:
+
+```sh
+clojure -M:spec:integration
+```
+
 ## Run Server
 
 The server reads `resources/config/connoisseur.edn`. Default environment is `development`

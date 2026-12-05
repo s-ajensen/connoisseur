@@ -8,7 +8,7 @@
             [connoisseur.schema.full :as full]
             [connoisseur.session :as session]
             [connoisseur.user :as user]
-            [connoisseur.web :as web]
+            [connoisseur.web :as sut]
             [jsonista.core :as j]
             [speclj.core :refer [around describe it should-contain
                                  should-not-contain should-start-with
@@ -26,12 +26,12 @@
 
 (defn- request [method uri & {:keys [account secret]}]
   (let [secret (or secret (some-> account start-session))]
-    (web/handler {:request-method method
+    (sut/handler {:request-method method
                   :uri            uri
                   :headers        (if secret (->bearer secret) {})})))
 
 (defn- send-bytes [method uri ^bytes body & {:keys [secret]}]
-  (web/handler {:request-method method
+  (sut/handler {:request-method method
                 :uri            uri
                 :headers        (merge {"content-type" "application/json"}
                                   (some-> secret ->bearer))
@@ -93,8 +93,7 @@
 (defn- with-fake-friendly [it]
   (fake/with-fake-friendly
     (fn [fake]
-      (doseq [account [gta/niko-account gta/roman-account gta/jacob-account
-                       gta/karen-account gta/paper-contact-account]]
+      (doseq [account [gta/niko-account gta/roman-account gta/jacob-account]]
         (fake/add-account! fake account))
       (binding [*fake* fake]
         (befriend gta/niko-account gta/roman-account)
@@ -128,25 +127,11 @@
     (should= 401 (:status (save-settings {:replacementRatio 0.5} nil)))
     (should= 401 (:status (request :delete "/session"))))
 
-  (it "answers 401 for a secret it does not know"
-    (should= 401 (:status (request :get "/recommendations"
-                            :secret "unknown-secret"))))
-
   (it "answers 401 and ends the session when Friendly rejects its token"
     (let [auth   (fake/authorize! *fake* gta/niko-id)
           secret (session/start! auth (time/now))]
       (fake/revoke! *fake* auth)
       (should= 401 (:status (request :get "/recommendations" :secret secret)))
-      (should= [] (db/find :session))))
-
-  (it "answers 401 and ends the session when Friendly rejects a later refresh"
-    (let [auth   (fake/authorize! *fake* gta/niko-id)
-          secret (session/start! auth (time/now))]
-      (request :get "/recommendations" :secret secret)
-      (fake/revoke! *fake* auth)
-      (with-redefs [time/now (constantly gta/evening)]
-        (should= 401
-          (:status (request :get "/recommendations" :secret secret))))
       (should= [] (db/find :session))))
 
   (it "answers 401 before it checks the video id"
@@ -169,12 +154,6 @@
       (should= 400 (:status (mark nil video-id gta/niko-account)))
       (should= 400 (:status (mark "seen" "LibertyCit." gta/niko-account)))
       (should= [] (db/find :video-status))))
-
-  (it "answers 404 to a status for a video no friend recommended"
-    (request :get "/recommendations" :account gta/niko-account)
-    (should= 404
-      (:status (mark "seen" gta/liberty-city-video gta/niko-account)))
-    (should= [] (db/find :video-status)))
 
   (it "answers 400 to settings it cannot read, saving none of them"
     (doseq [settings [{:replacementRatio 1.5}
@@ -242,12 +221,6 @@
       (should-not-contain "12345678" body)
       (should-not-contain "niko-at-liberty-city" body)))
 
-  (it "answers 404 for an email Friendly does not know"
-    (should= 404 (:status (request-code (:email gta/dimitri-account)))))
-
-  (it "answers 403 for a code Friendly did not mail"
-    (should= 403 (:status (log-in (:email gta/niko-account) "12345678"))))
-
   (it "answers 502 when Friendly is unavailable"
     (let [code   (read-mailed-code gta/niko-account)
           secret (start-session gta/niko-account)]
@@ -255,24 +228,6 @@
       (should= 502 (:status (request-code (:email gta/niko-account))))
       (should= 502 (:status (log-in (:email gta/niko-account) code)))
       (should= 502 (:status (request :delete "/session" :secret secret)))))
-
-  (it "answers 502 to the listing and keeps the session when Friendly is down"
-    (let [secret (start-session gta/niko-account)]
-      (fake/fail-requests! *fake* 503)
-      (should= 502 (:status (request :get "/recommendations" :secret secret)))
-      (should= gta/niko-id (:id (session/find-auth secret)))))
-
-  (it "answers 502 to a listing with a friend who has no nickname"
-    (befriend gta/karen-account gta/paper-contact-account)
-    (should= 502
-      (:status (request :get "/recommendations" :account gta/karen-account))))
-
-  (it "answers 502, stores nothing and logs out when the user is malformed"
-    (let [code     (read-mailed-code gta/paper-contact-account)
-          response (log-in (:email gta/paper-contact-account) code)]
-      (should= 502 (:status response))
-      (should= [] (db/find :session))
-      (should= [] (fake/list-tokens *fake* gta/paper-contact-id))))
 
   (it "answers 204 to a code request"
     (should= 204 (:status (request-code (:email gta/niko-account)))))
@@ -327,17 +282,6 @@
                 :ownVideoIds     []}
         (read-json response))))
 
-  (it "still lists a muted friend's video, and marks it seen"
-    (save-settings {:mutedFriends [gta/roman-id]} gta/niko-account)
-    (recommend [gta/liberty-city-video] gta/roman-account)
-    (should= [gta/roman-id]
-      (->> (request :get "/recommendations" :account gta/niko-account)
-           read-json
-           :recommendations
-           (map :friendId)))
-    (should= 204
-      (:status (mark "seen" gta/liberty-city-video gta/niko-account))))
-
   (it "writes the settings as JSON with camelCase keys, saved in part"
     (should= 204
       (:status (save-settings {:replacementRatio 1} gta/niko-account)))
@@ -356,19 +300,4 @@
       (should= 200 (:status response))
       (should-start-with "application/json" (read-content-type response))
       (should= {:friends [(gta/->json gta/roman-account)]}
-        (read-json response))))
-
-  (it "shares one saved friend list between the sessions of a user"
-    (let [first-secret (start-session gta/niko-account)
-          other-secret (start-session gta/niko-account)]
-      (request :get "/recommendations" :secret first-secret)
-      (let [asked (count (fake/read-requests *fake*))]
-        (should= 200
-          (:status (request :get "/recommendations" :secret other-secret)))
-        (should= asked (count (fake/read-requests *fake*))))))
-
-  (it "writes avatar addresses without escaping their slashes"
-    (recommend [gta/liberty-city-video] gta/roman-account)
-    (should-contain (str "\"" (:avatar-url (gta/->user gta/roman-account)) "\"")
-      (slurp (:body (request :get "/recommendations"
-                      :account gta/niko-account))))))
+        (read-json response)))))

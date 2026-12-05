@@ -1,6 +1,6 @@
 (ns connoisseur.friendly-spec
   (:require [connoisseur.config :as config]
-            [connoisseur.friendly :as friendly]
+            [connoisseur.friendly :as sut]
             [connoisseur.gta :as gta]
             [connoisseur.helpers.fake-friendly :as fake]
             [speclj.core :refer [around context describe it should=]])
@@ -29,7 +29,7 @@
 
 (defn- request-code-at [url]
   (with-friendly-url url
-    #(friendly/request-code! (:email gta/niko-account) "en")))
+    #(sut/request-code! (:email gta/niko-account) "en")))
 
 (defn- read-thrown-data [f]
   (try
@@ -39,41 +39,41 @@
       (ex-data e))))
 
 (defn- request-code [email locale]
-  (friendly/request-code! email locale))
+  (sut/request-code! email locale))
 
 (defn- log-in [email code]
-  (friendly/log-in! email code))
+  (sut/log-in! email code))
 
 (defn- read-mailed-code [email]
   (request-code email "en")
   (:code (fake/read-mail *fake* email)))
 
 (defn- find-self [account]
-  (friendly/find-self (fake/authorize! *fake* (:id account))))
+  (sut/find-self (fake/authorize! *fake* (:id account))))
 
 (defn- list-friends [account]
-  (friendly/list-friends (fake/authorize! *fake* (:id account))))
+  (sut/list-friends (fake/authorize! *fake* (:id account))))
 
 (describe "friendly"
   (context "->locale"
     (it "chooses English when there is no language tag"
-      (should= "en" (friendly/->locale nil)))
+      (should= "en" (sut/->locale nil)))
 
     (it "chooses Russian for the Russian language tag"
-      (should= "ru" (friendly/->locale "ru")))
+      (should= "ru" (sut/->locale "ru")))
 
     (it "keeps only the language before the dash"
-      (should= "ru" (friendly/->locale "ru-RU"))
-      (should= "en" (friendly/->locale "en-US")))
+      (should= "ru" (sut/->locale "ru-RU"))
+      (should= "en" (sut/->locale "en-US")))
 
     (it "chooses English for every other language"
-      (should= "en" (friendly/->locale "de"))
-      (should= "en" (friendly/->locale "rus")))
+      (should= "en" (sut/->locale "de"))
+      (should= "en" (sut/->locale "rus")))
 
     (it "reads the first language of an Accept-Language list"
-      (should= "ru" (friendly/->locale "ru,en;q=0.9"))
-      (should= "ru" (friendly/->locale "ru-RU,ru;q=0.9,en;q=0.8"))
-      (should= "en" (friendly/->locale "en-US,ru;q=0.9"))))
+      (should= "ru" (sut/->locale "ru,en;q=0.9"))
+      (should= "ru" (sut/->locale "ru-RU,ru;q=0.9,en;q=0.8"))
+      (should= "en" (sut/->locale "en-US,ru;q=0.9"))))
 
   (context "with a fake Friendly"
     (around [it]
@@ -92,7 +92,7 @@
           (read-thrown-data #(request-code-at (find-closed-url)))))
 
       (it "throws unavailable when Friendly does not answer in time"
-        (with-redefs [friendly/timeout-ms 50]
+        (with-redefs [sut/timeout-ms 50]
           (with-silent-url
             (fn [url]
               (should= unavailable
@@ -145,7 +145,7 @@
                               (read-mailed-code (:email gta/niko-account)))]
           (should= [:id :token] (sort (keys authorization)))
           (should= 1 (:id authorization))
-          (should= 1 (:id (friendly/find-self authorization))))))
+          (should= 1 (:id (sut/find-self authorization))))))
 
     (context "find-self"
       (it "throws unavailable with the status Friendly answers unexpectedly"
@@ -162,7 +162,7 @@
           (fake/revoke! *fake* authorization)
           (should= unauthorized
             (read-thrown-data
-              #(friendly/find-self authorization)))))
+              #(sut/find-self authorization)))))
 
       (it "finds the user an authorization belongs to"
         (should= gta/niko-user (find-self gta/niko-account)))
@@ -187,7 +187,7 @@
           (fake/revoke! *fake* authorization)
           (should= unauthorized
             (read-thrown-data
-              #(friendly/list-friends authorization)))))
+              #(sut/list-friends authorization)))))
 
       (it "lists no friends for a user who has none"
         (should= [] (list-friends gta/jacob-account)))
@@ -204,11 +204,11 @@
         (fake/fail-requests! *fake* 503)
         (should= (assoc unavailable :status 503)
           (read-thrown-data
-            #(friendly/log-out!
+            #(sut/log-out!
                (fake/authorize! *fake* gta/niko-id)))))
 
       (it "makes Friendly reject the token"
         (let [authorization (fake/authorize! *fake* gta/niko-id)]
-          (should= nil (friendly/log-out! authorization))
+          (should= nil (sut/log-out! authorization))
           (should= unauthorized
-            (read-thrown-data #(friendly/find-self authorization))))))))
+            (read-thrown-data #(sut/find-self authorization))))))))

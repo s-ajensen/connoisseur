@@ -5,7 +5,7 @@
             [connoisseur.config :as config]
             [connoisseur.gta :as gta]
             [connoisseur.helpers.fake-friendly :as fake]
-            [connoisseur.recommendation :as recommendation]
+            [connoisseur.recommendation :as sut]
             [connoisseur.schema.full :as full]
             [connoisseur.user :as user]
             [speclj.core :refer [around context describe it should=]]))
@@ -20,7 +20,7 @@
 
 (defn- find-by-users [user-ids]
   (map #(select-keys % [:user-id :video-id :recommended-at])
-    (recommendation/find-by-users user-ids)))
+    (sut/find-by-users user-ids)))
 
 (defn- befriend [account other]
   (fake/befriend! *fake* (:id account) (:id other)))
@@ -35,22 +35,22 @@
 
 (defn- recommend [video-ids account now]
   (with-redefs [time/now (constantly now)]
-    (recommendation/web-recommend
+    (sut/web-recommend
       (build-request account :body {:video-ids video-ids}))))
 
 (defn- withdraw [video-id account]
-  (recommendation/web-withdraw
+  (sut/web-withdraw
     (build-request account :path {:video-id video-id})))
 
 (defn- list-for [account now]
   (with-redefs [time/now (constantly now)]
-    (recommendation/web-list (build-request account))))
+    (sut/web-list (build-request account))))
 
 (defn- list-recommender-ids [account now]
   (map :friend-id (get-in (list-for account now) [:body :recommendations])))
 
 (defn- mark [status video-id account]
-  (recommendation/web-mark
+  (sut/web-mark
     (build-request account :path {:video-id video-id} :body {:status status})))
 
 (defn- list-statuses [account]
@@ -65,64 +65,64 @@
       (should= [] (find-by-users [1 2])))
 
     (it "finds no recommendations for no users"
-      (recommendation/recommend! 1 [gta/liberty-city-video] gta/morning)
+      (sut/recommend! 1 [gta/liberty-city-video] gta/morning)
       (should= [] (find-by-users [])))
 
     (it "finds a recorded recommendation with its user, video and time"
-      (recommendation/recommend! 1 [gta/liberty-city-video] gta/morning)
+      (sut/recommend! 1 [gta/liberty-city-video] gta/morning)
       (should= [{:user-id        1
                  :video-id       gta/liberty-city-video
                  :recommended-at gta/morning}]
         (find-by-users [1])))
 
     (it "finds only recommendations by the given users"
-      (recommendation/recommend! 1 [gta/liberty-city-video] gta/morning)
-      (recommendation/recommend! 2 [gta/bohan-bridge-video] gta/noon)
-      (recommendation/recommend! 3 ["RomansCabs1"] gta/evening)
+      (sut/recommend! 1 [gta/liberty-city-video] gta/morning)
+      (sut/recommend! 2 [gta/bohan-bridge-video] gta/noon)
+      (sut/recommend! 3 ["RomansCabs1"] gta/evening)
       (should= [gta/liberty-city-video "RomansCabs1"]
         (sort (map :video-id (find-by-users [1 3])))))
 
     (it "finds every video of one list with the one time"
-      (recommendation/recommend! 1
+      (sut/recommend! 1
         [gta/liberty-city-video gta/bohan-bridge-video] gta/morning)
       (should= [[gta/bohan-bridge-video gta/morning]
                 [gta/liberty-city-video gta/morning]]
         (sort (map (juxt :video-id :recommended-at) (find-by-users [1])))))
 
     (it "keeps one recommendation of a video repeated in one list"
-      (recommendation/recommend! 1
+      (sut/recommend! 1
         [gta/liberty-city-video gta/liberty-city-video] gta/morning)
       (should= [gta/liberty-city-video] (map :video-id (find-by-users [1]))))
 
     (it "keeps the first time of a video listed again, giving others the new"
-      (recommendation/recommend! 1 [gta/liberty-city-video] gta/morning)
-      (recommendation/recommend! 1
+      (sut/recommend! 1 [gta/liberty-city-video] gta/morning)
+      (sut/recommend! 1
         [gta/bohan-bridge-video gta/liberty-city-video] gta/noon)
       (should= [[gta/bohan-bridge-video gta/noon]
                 [gta/liberty-city-video gta/morning]]
         (map (juxt :video-id :recommended-at) (find-by-users [1]))))
 
     (it "finds recommendations newest first"
-      (recommendation/recommend! 2 ["CluckinBell"] gta/morning)
-      (recommendation/recommend! 1 ["BurgerShot1"] gta/evening)
-      (recommendation/recommend! 2 ["ComradesBar"] gta/noon)
+      (sut/recommend! 2 ["CluckinBell"] gta/morning)
+      (sut/recommend! 1 ["BurgerShot1"] gta/evening)
+      (sut/recommend! 2 ["ComradesBar"] gta/noon)
       (should= ["BurgerShot1" "ComradesBar" "CluckinBell"]
         (map :video-id (find-by-users [1 2]))))
 
     (it "withdraws a recommendation"
-      (recommendation/recommend! 1 [gta/liberty-city-video] gta/morning)
-      (recommendation/recommend! 1 [gta/bohan-bridge-video] gta/noon)
-      (recommendation/withdraw! 1 gta/liberty-city-video)
+      (sut/recommend! 1 [gta/liberty-city-video] gta/morning)
+      (sut/recommend! 1 [gta/bohan-bridge-video] gta/noon)
+      (sut/withdraw! 1 gta/liberty-city-video)
       (should= [gta/bohan-bridge-video] (map :video-id (find-by-users [1]))))
 
     (it "withdraws nothing when there is no recommendation"
-      (recommendation/withdraw! 1 gta/liberty-city-video)
+      (sut/withdraw! 1 gta/liberty-city-video)
       (should= [] (find-by-users [1])))
 
     (it "withdraws only the given user's recommendation"
-      (recommendation/recommend! 1 [gta/liberty-city-video] gta/morning)
-      (recommendation/recommend! 2 [gta/liberty-city-video] gta/noon)
-      (recommendation/withdraw! 1 gta/liberty-city-video)
+      (sut/recommend! 1 [gta/liberty-city-video] gta/morning)
+      (sut/recommend! 2 [gta/liberty-city-video] gta/noon)
+      (sut/withdraw! 1 gta/liberty-city-video)
       (should= [2] (map :user-id (find-by-users [1 2])))))
 
   (context "handlers"
