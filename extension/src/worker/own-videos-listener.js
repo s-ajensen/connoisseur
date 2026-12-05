@@ -1,4 +1,4 @@
-export function createOwnVideosListener({ storage, server, loadListing }) {
+export function createOwnVideosListener({ storage, server, loadRecommendations }) {
   return (message, sender, sendResponse) => {
     const answer = chooseAnswer(message);
     if (!answer) return false;
@@ -16,7 +16,7 @@ export function createOwnVideosListener({ storage, server, loadListing }) {
   async function findRecommended(videoIds) {
     const { session } = await storage.get("session");
     if (!session) return null;
-    const { ownVideoIds } = await loadListing();
+    const { ownVideoIds } = await loadRecommendations();
     return videoIds.filter((videoId) => ownVideoIds.includes(videoId));
   }
 

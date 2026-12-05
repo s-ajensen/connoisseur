@@ -6,8 +6,10 @@ import {
   click,
   createFakeServer,
   listShownViews,
+  moveSlider,
   openPopupDocument,
   readMessage,
+  releaseSlider,
   submit,
 } from "./helpers/popup.js";
 
@@ -16,6 +18,8 @@ const { showPopup } = await import(new URL("popup/popup.js", extensionDirectory)
 const niko = { id: 1, nickname: "Niko Bellic", avatarUrl: null };
 const roman = { id: 2184, nickname: "Roman Bellic", avatarUrl: "https://avatars.example/roman.jpg" };
 const nikoEmail = "niko@liberty-city.example";
+const nikoSession = { secret: "niko-secret", user: niko };
+const settings = { replacementRatio: 0.6, mutedFriends: [17] };
 
 async function openPopup({ stored = {}, answers = {} } = {}) {
   const popup = {
@@ -25,6 +29,13 @@ async function openPopup({ stored = {}, answers = {} } = {}) {
   };
   await showPopup(popup);
   return popup;
+}
+
+function openProfile(answers = {}) {
+  return openPopup({
+    stored: { session: nikoSession },
+    answers: { readSettings: { status: 200, settings }, ...answers },
+  });
 }
 
 describe("the popup", () => {
@@ -78,6 +89,44 @@ describe("the popup", () => {
     assert.deepEqual(storage.stored, { session });
   });
 
+  it("forgets the session and asks for an email address when the server no longer knows it on opening", async () => {
+    const { document, storage } = await openProfile({ readSettings: { status: 401, settings: null } });
+
+    assert.deepEqual(listShownViews(document), ["email-form"]);
+    assert.deepEqual(storage.stored, {});
+  });
+
+  it("disables the slider and says so when it cannot load the settings", async () => {
+    const { document, storage } = await openProfile({ readSettings: { status: 502, settings: null } });
+
+    assert.deepEqual(listShownViews(document), ["profile"]);
+    assert.equal(document.getElementById("share").disabled, true);
+    assert.equal(readMessage(document), "Could not load your settings.");
+    assert.deepEqual(storage.stored, { session: nikoSession });
+  });
+
+  it("forgets the session and asks for an email address when the server no longer knows it on saving", async () => {
+    const { document, storage } = await openProfile({ saveSettings: { status: 401 } });
+
+    await moveSlider(document, 40);
+    await releaseSlider(document);
+
+    assert.deepEqual(listShownViews(document), ["email-form"]);
+    assert.deepEqual(storage.stored, { settings });
+  });
+
+  it("puts the slider back to the stored ratio and says so when it cannot save", async () => {
+    const { document, storage } = await openProfile({ saveSettings: { status: 502 } });
+
+    await moveSlider(document, 40);
+    await releaseSlider(document);
+
+    assert.equal(document.getElementById("share").value, "60");
+    assert.equal(document.getElementById("share-shown").textContent, "60%");
+    assert.equal(readMessage(document), "Could not save. Try again.");
+    assert.deepEqual(storage.stored.settings, settings);
+  });
+
   it("asks for the code once the server has sent one", async () => {
     const { document, server } = await openPopup({ answers: { requestCode: { status: 204 } } });
 
@@ -104,17 +153,20 @@ describe("the popup", () => {
     assert.deepEqual(storage.stored, {});
   });
 
-  it("logs in with the code and shows who is logged in", async () => {
+  it("logs in with the code, shows who is logged in and loads their settings", async () => {
     const session = { secret: "roman-secret", user: roman };
     const { document, storage, server } = await openPopup({
       stored: { pendingEmail: "roman@liberty-city.example" },
-      answers: { logIn: { status: 201, session } },
+      answers: { logIn: { status: 201, session }, readSettings: { status: 200, settings } },
     });
 
     await submit(document, "code-form", { code: "1234-5678" });
 
-    assert.deepEqual(server.calls, [["logIn", "roman@liberty-city.example", "1234-5678"]]);
-    assert.deepEqual(storage.stored, { session });
+    assert.deepEqual(server.calls, [
+      ["logIn", "roman@liberty-city.example", "1234-5678"],
+      ["readSettings", "roman-secret"],
+    ]);
+    assert.deepEqual(storage.stored, { session, settings });
     assert.deepEqual(listShownViews(document), ["profile"]);
     assert.equal(document.getElementById("nickname").textContent, "Roman Bellic");
     assert.equal(document.getElementById("avatar").src, roman.avatarUrl);
@@ -134,29 +186,47 @@ describe("the popup", () => {
     assert.equal(document.getElementById("avatar").hidden, true);
   });
 
-  it("shows a quarter as the share of friends' videos until the user sets one", async () => {
-    const { document } = await openPopup({ stored: { session: { secret: "niko-secret", user: niko } } });
+  it("shows the share of friends' videos from the user's settings, and stores the settings", async () => {
+    const { document, storage, server } = await openProfile();
 
-    assert.equal(document.getElementById("share").value, "25");
-    assert.equal(document.getElementById("share-shown").textContent, "25%");
-  });
-
-  it("shows the share of friends' videos the user set earlier", async () => {
-    const { document } = await openPopup({ stored: { session: { secret: "niko-secret", user: niko }, share: 0.6 } });
-
+    assert.deepEqual(server.calls, [["readSettings", "niko-secret"]]);
     assert.equal(document.getElementById("share").value, "60");
+    assert.equal(document.getElementById("share").disabled, false);
     assert.equal(document.getElementById("share-shown").textContent, "60%");
+    assert.deepEqual(storage.stored.settings, settings);
   });
 
-  it("keeps the share of friends' videos the user sets", async () => {
-    const { document, storage } = await openPopup({ stored: { session: { secret: "niko-secret", user: niko } } });
+  it("shows the percentage while the slider moves, and saves nothing", async () => {
+    const { document, storage, server } = await openProfile();
 
-    document.getElementById("share").value = "40";
-    document.getElementById("share").dispatchEvent(new document.defaultView.Event("input"));
-    await new Promise((resolve) => setTimeout(resolve));
+    await moveSlider(document, 40);
 
-    assert.equal(storage.stored.share, 0.4);
     assert.equal(document.getElementById("share-shown").textContent, "40%");
+    assert.deepEqual(server.calls, [["readSettings", "niko-secret"]]);
+    assert.deepEqual(storage.stored.settings, settings);
+  });
+
+  it("saves the ratio on the server and in the stored settings when the slider is released", async () => {
+    const { document, storage, server } = await openProfile({ saveSettings: { status: 204 } });
+
+    await moveSlider(document, 40);
+    await releaseSlider(document);
+
+    assert.deepEqual(server.calls.at(-1), ["saveSettings", "niko-secret", { replacementRatio: 0.4 }]);
+    assert.deepEqual(storage.stored.settings, { replacementRatio: 0.4, mutedFriends: [17] });
+  });
+
+  it("stops saying it could not save once a later release is saved", async () => {
+    const answers = { readSettings: { status: 200, settings }, saveSettings: { status: 502 } };
+    const { document } = await openPopup({ stored: { session: nikoSession }, answers });
+    await moveSlider(document, 40);
+    await releaseSlider(document);
+
+    answers.saveSettings = { status: 204 };
+    await moveSlider(document, 40);
+    await releaseSlider(document);
+
+    assert.equal(readMessage(document), "");
   });
 
   it("signs out, forgets the session and asks for an email address", async () => {
@@ -167,7 +237,7 @@ describe("the popup", () => {
 
     await click(document, "sign-out");
 
-    assert.deepEqual(server.calls, [["logOut", "niko-secret"]]);
+    assert.deepEqual(server.calls.at(-1), ["logOut", "niko-secret"]);
     assert.deepEqual(storage.stored, {});
     assert.deepEqual(listShownViews(document), ["email-form"]);
   });

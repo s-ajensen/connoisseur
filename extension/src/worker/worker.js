@@ -1,15 +1,18 @@
-import { groupRecommenders } from "../recommendations/group-recommenders.js";
 import * as server from "../server.js";
-import { createListingLoader } from "./listing-loader.js";
+import { createLoader } from "./loader.js";
 import { createOwnVideosListener } from "./own-videos-listener.js";
 import { createPicksListener } from "./picks-listener.js";
 import { createRecommendersListener } from "./recommenders-listener.js";
+import { createRecommendersLoader } from "./recommenders-loader.js";
 import { createVideoStatusListener } from "./video-status-listener.js";
 
 const storage = chrome.storage.local;
-const loadListing = createListingLoader({ storage, server, now: Date.now });
+const { loadRecommendations, loadSettings } = createLoader({ storage, server, now: Date.now });
+const loadRecommenders = createRecommendersLoader({ loadRecommendations, loadSettings });
 
-chrome.runtime.onMessage.addListener(createRecommendersListener(async () => groupRecommenders(await loadListing())));
-chrome.runtime.onMessage.addListener(createPicksListener({ loadListing, storage, now: Date.now, random: Math.random }));
-chrome.runtime.onMessage.addListener(createOwnVideosListener({ storage, server, loadListing }));
-chrome.runtime.onMessage.addListener(createVideoStatusListener({ storage, server, loadListing }));
+chrome.runtime.onMessage.addListener(createRecommendersListener(loadRecommenders));
+chrome.runtime.onMessage.addListener(
+  createPicksListener({ loadRecommendations, loadSettings, now: Date.now, random: Math.random }),
+);
+chrome.runtime.onMessage.addListener(createOwnVideosListener({ storage, server, loadRecommendations }));
+chrome.runtime.onMessage.addListener(createVideoStatusListener({ storage, server, loadRecommendations }));

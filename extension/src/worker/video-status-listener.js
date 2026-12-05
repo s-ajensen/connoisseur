@@ -1,4 +1,4 @@
-export function createVideoStatusListener({ storage, server, loadListing }) {
+export function createVideoStatusListener({ storage, server, loadRecommendations }) {
   return (message, sender, sendResponse) => {
     if (typeof message?.markVideo !== "string") return false;
     mark(message.markVideo, message.status).then(sendResponse);
@@ -16,7 +16,7 @@ export function createVideoStatusListener({ storage, server, loadListing }) {
   }
 
   async function needsMarking(videoId, status) {
-    const { recommendations } = await loadListing();
+    const { recommendations } = await loadRecommendations();
     return recommendations.some((recommendation) => recommendation.videoId === videoId && recommendation.status !== status);
   }
 

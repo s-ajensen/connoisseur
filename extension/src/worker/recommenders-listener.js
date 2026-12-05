@@ -1,10 +1,10 @@
 import { findRecommenders } from "../recommendations/find-recommenders.js";
 
-export function createRecommendersListener(loadRecommendations) {
+export function createRecommendersListener(loadRecommenders) {
   return (message, sender, sendResponse) => {
     if (!asksForRecommenders(message)) return false;
-    loadRecommendations().then((recommendations) =>
-      sendResponse(findRecommenders(recommendations, message.videoIds)),
+    loadRecommenders().then((recommenders) =>
+      sendResponse(findRecommenders(recommenders, message.videoIds)),
     );
     return true;
   };

@@ -35,6 +35,16 @@ export async function markVideo(secret, videoId, status) {
   return { status: response.status };
 }
 
+export async function readSettings(secret) {
+  const response = await send("GET", "/settings", { secret });
+  return { status: response.status, settings: response.status === 200 ? await response.json() : null };
+}
+
+export async function saveSettings(secret, changes) {
+  const response = await send("PUT", "/settings", { secret, body: changes });
+  return { status: response.status };
+}
+
 async function send(method, path, { body, secret } = {}) {
   try {
     return await fetch(serverUrl + path, {

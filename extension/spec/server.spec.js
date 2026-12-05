@@ -34,6 +34,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.logIn("niko@liberty-city.example", "12345678"), { status: 0, session: null });
     assert.deepEqual(await server.logOut("niko-secret"), { status: 0 });
     assert.deepEqual(await server.listRecommendations("niko-secret"), { status: 0, listing: null });
+    assert.deepEqual(await server.readSettings("niko-secret"), { status: 0, settings: null });
   });
 
   it("answers no session when the server refuses the code", async () => {
@@ -42,10 +43,11 @@ describe("the server client", () => {
     assert.deepEqual(await server.logIn("niko@liberty-city.example", "12345678"), { status: 403, session: null });
   });
 
-  it("answers no listing when the server does not know the session", async () => {
+  it("answers no listing and no settings when the server does not know the session", async () => {
     answerWith(401);
 
     assert.deepEqual(await server.listRecommendations("niko-secret"), { status: 401, listing: null });
+    assert.deepEqual(await server.readSettings("niko-secret"), { status: 401, settings: null });
   });
 
   it("asks the server to send a code to an email address", async () => {
@@ -132,6 +134,20 @@ describe("the server client", () => {
     ]);
   });
 
+  it("saves changed settings with the session's secret", async () => {
+    answerWith(204);
+
+    assert.deepEqual(await server.saveSettings("niko-secret", { replacementRatio: 0.4 }), { status: 204 });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/settings`,
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer niko-secret" },
+        body: JSON.stringify({ replacementRatio: 0.4 }),
+      },
+    ]);
+  });
+
   it("lists recommendations with the session's secret, answering the listing", async () => {
     const listing = { friends: [], recommendations: [], ownVideoIds: ["LibertyCity"] };
     answerWith(200, listing);
@@ -140,6 +156,21 @@ describe("the server client", () => {
     assert.deepEqual(requests, [
       {
         url: `${server.serverUrl}/recommendations`,
+        method: "GET",
+        headers: { Authorization: "Bearer niko-secret" },
+        body: undefined,
+      },
+    ]);
+  });
+
+  it("reads the settings with the session's secret, answering them", async () => {
+    const settings = { replacementRatio: 0.25, mutedFriends: [2184] };
+    answerWith(200, settings);
+
+    assert.deepEqual(await server.readSettings("niko-secret"), { status: 200, settings });
+    assert.deepEqual(requests, [
+      {
+        url: `${server.serverUrl}/settings`,
         method: "GET",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,

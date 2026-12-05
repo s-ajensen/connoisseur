@@ -20,7 +20,8 @@ function start({ stored = { session, listing }, status = 204 } = {}) {
   const storage = createFakeStorage(structuredClone(stored));
   const calls = [];
   const server = { markVideo: async (...given) => (calls.push(given), { status }) };
-  const listener = createVideoStatusListener({ storage, server, loadListing: async () => storage.stored.listing });
+  const loadRecommendations = async () => storage.stored.listing;
+  const listener = createVideoStatusListener({ storage, server, loadRecommendations });
   const ask = (message) =>
     new Promise((resolve) => {
       if (!listener(message, {}, resolve)) resolve("not handled");

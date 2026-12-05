@@ -13,7 +13,8 @@ function start({ stored = { session, listing }, status = 204 } = {}) {
     recommend: async (...given) => (calls.push(["recommend", ...given]), { status }),
     unrecommend: async (...given) => (calls.push(["unrecommend", ...given]), { status }),
   };
-  const listener = createOwnVideosListener({ storage, server, loadListing: async () => storage.stored.listing });
+  const loadRecommendations = async () => storage.stored.listing;
+  const listener = createOwnVideosListener({ storage, server, loadRecommendations });
   const ask = (message) =>
     new Promise((resolve) => {
       if (!listener(message, {}, resolve)) resolve("not handled");

@@ -16,7 +16,14 @@ export function createFakeServer(answers = {}) {
       calls.push([name, ...given]);
       return answers[name] ?? { status: 0 };
     };
-  return { calls, requestCode: answer("requestCode"), logIn: answer("logIn"), logOut: answer("logOut") };
+  return {
+    calls,
+    requestCode: answer("requestCode"),
+    logIn: answer("logIn"),
+    logOut: answer("logOut"),
+    readSettings: answer("readSettings"),
+    saveSettings: answer("saveSettings"),
+  };
 }
 
 export async function submit(document, formId, values = {}) {
@@ -28,6 +35,18 @@ export async function submit(document, formId, values = {}) {
 
 export async function click(document, buttonId) {
   document.getElementById(buttonId).click();
+  await wait(0);
+}
+
+export async function moveSlider(document, percent) {
+  const slider = document.getElementById("share");
+  slider.value = percent;
+  slider.dispatchEvent(new document.defaultView.Event("input"));
+  await wait(0);
+}
+
+export async function releaseSlider(document) {
+  document.getElementById("share").dispatchEvent(new document.defaultView.Event("change"));
   await wait(0);
 }
 
