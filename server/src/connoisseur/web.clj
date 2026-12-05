@@ -1,8 +1,10 @@
 (ns connoisseur.web
   (:require [clojure.string :as str]
+            [connoisseur.friend :as friend]
             [connoisseur.recommendation :as recommendation]
             [connoisseur.response :as response]
             [connoisseur.session :as session]
+            [connoisseur.setting :as setting]
             [muuntaja.core :as muuntaja]
             [muuntaja.middleware :as format]
             [reitit.coercion.malli :as malli]
@@ -44,6 +46,7 @@
   (malli/create
     (-> malli/default-options
         (assoc-in [:transformers :response :formats] {})
+        (assoc :strip-extra-keys false)
         (assoc :encode-error conceal-value))))
 
 (defn- wrap-unavailable [handler]
@@ -91,7 +94,17 @@
     {:middleware authenticated
      :parameters {:path recommendation/VideoPath}
      :put        {:parameters {:body recommendation/StatusReport}
-                  :handler    recommendation/web-mark}}]])
+                  :handler    recommendation/web-mark}}]
+   ["/friends"
+    {:middleware authenticated
+     :get        {:responses {200 {:body friend/Friends}}
+                  :handler   friend/web-list}}]
+   ["/settings"
+    {:middleware authenticated
+     :get        {:responses {200 {:body setting/Settings}}
+                  :handler   setting/web-read}
+     :put        {:parameters {:body setting/Changes}
+                  :handler    setting/web-save}}]])
 
 (def handler
   (ring/ring-handler

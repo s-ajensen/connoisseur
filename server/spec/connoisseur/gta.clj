@@ -48,6 +48,7 @@
 (def dimitri-account {:email    "dimitri@liberty-city.example"
                       :id       99
                       :nickname "Dimitri Rascalov"})
+(def dimitri-id (:id dimitri-account))
 
 (def darko-account {:email    "darko@liberty-city.example"
                     :id       7

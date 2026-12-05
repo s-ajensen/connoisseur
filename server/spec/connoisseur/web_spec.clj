@@ -64,6 +64,9 @@
   (put-json (str "/video-statuses/" video-id) {:status status}
     :secret (some-> account start-session)))
 
+(defn- save-settings [settings account]
+  (put-json "/settings" settings :secret (some-> account start-session)))
+
 (defn- generate-video-ids [n]
   (map #(format "Video%06d" %) (range n)))
 
@@ -120,6 +123,9 @@
     (should= 401 (:status (recommend [gta/liberty-city-video] nil)))
     (should= 401 (:status (withdraw gta/liberty-city-video nil)))
     (should= 401 (:status (mark "seen" gta/liberty-city-video nil)))
+    (should= 401 (:status (request :get "/friends")))
+    (should= 401 (:status (request :get "/settings")))
+    (should= 401 (:status (save-settings {:replacementRatio 0.5} nil)))
     (should= 401 (:status (request :delete "/session"))))
 
   (it "answers 401 for a secret it does not know"
@@ -169,6 +175,17 @@
     (should= 404
       (:status (mark "seen" gta/liberty-city-video gta/niko-account)))
     (should= [] (db/find :video-status)))
+
+  (it "answers 400 to settings it cannot read, saving none of them"
+    (doseq [settings [{:replacementRatio 1.5}
+                      {:replacementRatio -0.1}
+                      {:replacementRatio "half"}
+                      {:mutedFriends gta/roman-id}
+                      {:mutedFriends ["roman"]}
+                      {:replacementRatio 0.5 :mutedFriends ["roman"]}
+                      {:replacementRatio 0.5 :avatarSide "left"}]]
+      (should= 400 (:status (save-settings settings gta/niko-account))))
+    (should= [] (db/find :setting)))
 
   (it "explains a malformed video id in JSON, echoing only the path"
     (let [response (withdraw "short" gta/niko-account)
@@ -308,6 +325,37 @@
                                    :recommendedAt "2026-11-27T04:10:00Z"
                                    :status        nil}]
                 :ownVideoIds     []}
+        (read-json response))))
+
+  (it "still lists a muted friend's video, and marks it seen"
+    (save-settings {:mutedFriends [gta/roman-id]} gta/niko-account)
+    (recommend [gta/liberty-city-video] gta/roman-account)
+    (should= [gta/roman-id]
+      (->> (request :get "/recommendations" :account gta/niko-account)
+           read-json
+           :recommendations
+           (map :friendId)))
+    (should= 204
+      (:status (mark "seen" gta/liberty-city-video gta/niko-account))))
+
+  (it "writes the settings as JSON with camelCase keys, saved in part"
+    (should= 204
+      (:status (save-settings {:replacementRatio 1} gta/niko-account)))
+    (should= 204
+      (:status (save-settings {:mutedFriends [gta/roman-id]}
+                 gta/niko-account)))
+    (let [response (request :get "/settings" :account gta/niko-account)]
+      (should= 200 (:status response))
+      (should-start-with "application/json" (read-content-type response))
+      (should= {:replacementRatio 1.0 :mutedFriends [gta/roman-id]}
+        (read-json response))))
+
+  (it "writes the friends who have logged in as JSON"
+    (start-session gta/roman-account)
+    (let [response (request :get "/friends" :account gta/niko-account)]
+      (should= 200 (:status response))
+      (should-start-with "application/json" (read-content-type response))
+      (should= {:friends [(gta/->json gta/roman-account)]}
         (read-json response))))
 
   (it "shares one saved friend list between the sessions of a user"

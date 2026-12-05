@@ -49,13 +49,16 @@
                     :url     (->url path)
                     :headers {"Authorization" (str "Bearer " secret)}}))
 
-(defn- post-json [path body & {:keys [secret]}]
-  @(client/request {:method  :post
+(defn- send-json [method path body & {:keys [secret]}]
+  @(client/request {:method  method
                     :url     (->url path)
                     :headers (cond-> {"Content-Type" "application/json"}
                                secret (assoc "Authorization"
                                         (str "Bearer " secret)))
                     :body    (j/write-value-as-string body)}))
+
+(defn- post-json [path body & options]
+  (apply send-json :post path body options))
 
 (defn- read-json [response]
   (j/read-value (:body response) j/keyword-keys-object-mapper))
@@ -109,6 +112,16 @@
       (run-server
         #(should= #{gta/roman-id}
            (:friend-ids (user/by-id gta/niko-id))))))
+
+  (it "keeps saved settings, after restart"
+    (let [niko-secret (run-server #(log-in gta/niko-account))
+          settings    {:replacementRatio 0.5 :mutedFriends [gta/roman-id]}]
+      (run-server
+        #(should= 204 (:status (send-json :put "/settings" settings
+                                 :secret niko-secret))))
+      (run-server
+        #(should= settings
+           (read-json (request :get "/settings" niko-secret))))))
 
   (it "shows a recommendation to a friend but not to a stranger, after restart"
     (let [[niko-secret roman-secret dimitri-secret]

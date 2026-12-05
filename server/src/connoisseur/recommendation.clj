@@ -1,11 +1,10 @@
 (ns connoisseur.recommendation
   (:require [c3kit.apron.time :as time]
             [c3kit.bucket.api :as db]
-            [connoisseur.config :as config]
+            [connoisseur.friend :as friend]
             [connoisseur.friendly :as friendly]
             [connoisseur.response :as response]
-            [connoisseur.user :as user])
-  (:import (clojure.lang ExceptionInfo)))
+            [connoisseur.user :as user]))
 
 (def VideoId
   [:re #"^[A-Za-z0-9_-]{11}\z"])
@@ -90,31 +89,6 @@
         (response/no-content))
       (response/not-found))))
 
-(defn- refresh-due? [refreshed-at]
-  (or (nil? refreshed-at)
-    (<= (time/minutes (:refresh-after-minutes config/env))
-        (time/millis-between (time/now) refreshed-at))))
-
-(defn- refresh-user! [auth]
-  (let [profile (friendly/find-self auth)
-        friends (friendly/list-friends auth)]
-    (user/save! (assoc profile
-                  :friend-ids (set (map :id friends))
-                  :refreshed-at (time/now)))
-    (user/update-profiles! friends)))
-
-(defn- try-refresh-user! [auth refreshed-at]
-  (try
-    (refresh-user! auth)
-    (catch ExceptionInfo e
-      (when-not (and refreshed-at
-                  (= :friendly/unavailable (:type (ex-data e))))
-        (throw e)))))
-
-(defn maybe-refresh-user! [auth refreshed-at]
-  (when (refresh-due? refreshed-at)
-    (try-refresh-user! auth refreshed-at)))
-
 (defn find-by-users [user-ids]
   (db/find :recommendation
     :where {:user-id (vec user-ids)}
@@ -140,7 +114,6 @@
      :own-video-ids   (map :video-id (filter own? found))}))
 
 (defn web-list [request]
-  (let [auth         (:user request)
-        refreshed-at (:refreshed-at (user/by-id (:id auth)))]
-    (maybe-refresh-user! auth refreshed-at)
+  (let [auth (:user request)]
+    (friend/maybe-refresh-user! auth)
     (response/ok (list-recommendations auth))))
