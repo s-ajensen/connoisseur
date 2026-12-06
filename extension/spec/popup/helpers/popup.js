@@ -23,6 +23,7 @@ export function createFakeServer(answers = {}) {
     logOut: answer("logOut"),
     readSettings: answer("readSettings"),
     saveSettings: answer("saveSettings"),
+    listFriends: answer("listFriends"),
   };
 }
 
@@ -39,15 +40,67 @@ export async function click(document, buttonId) {
 }
 
 export async function moveSlider(document, percent) {
-  const slider = document.getElementById("share");
+  const slider = document.getElementById("replacement-ratio");
   slider.value = percent;
   slider.dispatchEvent(new document.defaultView.Event("input"));
   await wait(0);
 }
 
 export async function releaseSlider(document) {
-  document.getElementById("share").dispatchEvent(new document.defaultView.Event("change"));
+  document.getElementById("replacement-ratio").dispatchEvent(new document.defaultView.Event("change"));
   await wait(0);
+}
+
+export async function focus(document, id) {
+  document.getElementById(id).focus();
+  await wait(0);
+}
+
+export async function searchFriends(document, text) {
+  const search = document.getElementById("friend-search");
+  search.value = text;
+  search.dispatchEvent(new document.defaultView.Event("input"));
+  await wait(0);
+}
+
+export async function focusMatch(document, nickname) {
+  findMatch(document, nickname).focus();
+  await wait(0);
+}
+
+export async function pickMatch(document, nickname) {
+  const match = findMatch(document, nickname);
+  match.focus();
+  match.click();
+  await wait(0);
+}
+
+export async function unmute(document, nickname) {
+  const rows = [...document.getElementById("muted-friends").children];
+  rows.find((row) => row.querySelector("span").textContent === nickname).querySelector("button").click();
+  await wait(0);
+}
+
+function findMatch(document, nickname) {
+  const matches = document.getElementById("friend-matches").querySelectorAll("button");
+  return [...matches].find((match) => match.textContent === nickname);
+}
+
+export function readMatches(document) {
+  const matches = document.getElementById("friend-matches");
+  if (matches.hidden) return [];
+  return [...matches.querySelectorAll("button")].map((match) => ({
+    nickname: match.textContent,
+    avatarUrl: match.querySelector("img").getAttribute("src"),
+  }));
+}
+
+export function readMutedFriends(document) {
+  return [...document.getElementById("muted-friends").children].map((row) => ({
+    nickname: row.querySelector("span").textContent,
+    avatarUrl: row.querySelector("img").getAttribute("src"),
+    button: row.querySelector("button").textContent,
+  }));
 }
 
 export function listShownViews(document) {

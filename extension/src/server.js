@@ -45,6 +45,11 @@ export async function saveSettings(secret, changes) {
   return { status: response.status };
 }
 
+export async function listFriends(secret) {
+  const response = await send("GET", "/friends", { secret });
+  return { status: response.status, friends: response.status === 200 ? (await response.json()).friends : null };
+}
+
 async function send(method, path, { body, secret } = {}) {
   try {
     return await fetch(serverUrl + path, {

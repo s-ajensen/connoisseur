@@ -36,15 +36,48 @@
     </form>
 
     <section id="profile" hidden>
-      <img id="avatar" alt="" hidden />
-      <p class="caption">Logged in as</p>
-      <p id="nickname"></p>
-      <label id="share-setting" for="share">
-        <span>Friends' videos on your home page</span>
-        <output id="share-shown" for="share"></output>
-      </label>
-      <input id="share" type="range" min="0" max="100" step="5" />
-      <button id="sign-out" type="button">Sign out</button>
+      <button id="sign-out" type="button" aria-label="Sign out" title="Sign out">
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10 4H5v16h5" />
+          <path d="M10 12h10M16 8l4 4-4 4" />
+        </svg>
+      </button>
+      <div id="identity">
+        <img id="avatar" alt="" hidden />
+        <div>
+          <p class="caption">Logged in as</p>
+          <p id="nickname"></p>
+        </div>
+      </div>
+      <div id="settings">
+        <label for="replacement-ratio">
+          <span>Friends' videos on your home page</span>
+          <output id="replacement-ratio-shown" for="replacement-ratio"></output>
+        </label>
+        <input id="replacement-ratio" type="range" min="0" max="100" step="5" />
+        <h2>Muted friends</h2>
+        <input
+          id="friend-search"
+          type="search"
+          placeholder="Search friends"
+          aria-label="Search friends"
+          autocomplete="off"
+        />
+        <div>
+          <ul id="friend-matches" hidden></ul>
+          <ul id="muted-friends"></ul>
+        </div>
+      </div>
     </section>
 
     <p id="message" role="status"></p>

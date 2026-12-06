@@ -289,4 +289,6 @@ describe("watchPage", () => {
 
     assert.deepEqual(readPreviewNicknames(page), ["Brucie Kibbutz"]);
   });
+
+  it.todo("applies a login, a sign-out and a changed setting to the open page, without a reload");
 });

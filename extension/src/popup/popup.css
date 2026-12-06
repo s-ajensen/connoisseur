@@ -6,14 +6,15 @@
 }
 
 body {
-  width: 320px;
+  width: 360px;
   margin: 0;
-  padding: 28px 24px 20px;
+  padding: 16px 24px 20px;
 }
 
 h1,
 h2,
-p {
+p,
+ul {
   margin: 0;
 }
 
@@ -22,7 +23,7 @@ h1 {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px;
-  margin-bottom: 28px;
+  margin-bottom: 20px;
   font-family: "Snell Roundhand", "Segoe Script", "Apple Chancery", "Brush Script MT", cursive;
   font-size: 28px;
   line-height: 34px;
@@ -50,7 +51,8 @@ h2 {
 }
 
 form,
-section {
+section,
+#settings {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -93,45 +95,145 @@ button.quiet {
 }
 
 #profile {
+  gap: 20px;
+}
+
+#sign-out {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  padding: 8px;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.65;
+}
+
+#sign-out:hover,
+#sign-out:focus-visible,
+#friend-matches button:hover,
+#friend-matches button:focus-visible {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+#sign-out:hover,
+#sign-out:focus-visible {
+  opacity: 1;
+}
+
+#identity {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
 }
 
 #avatar {
-  width: 96px;
-  height: 96px;
-  margin-bottom: 12px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   object-fit: cover;
 }
 
 #nickname {
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 16px;
   font-weight: 500;
 }
 
-#share-setting {
+#settings label {
   display: flex;
-  align-self: stretch;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 28px;
 }
 
-#share {
-  align-self: stretch;
+#replacement-ratio {
   padding: 0;
   accent-color: #ff0033;
 }
 
-#sign-out {
-  align-self: stretch;
-  margin-top: 32px;
+#settings h2 {
+  margin-top: 8px;
+}
+
+#settings div {
+  display: grid;
+  margin-top: -4px;
+}
+
+ul {
+  grid-area: 1 / 1;
+  max-height: 180px;
+  padding: 0;
+  border: 1px solid transparent;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+li img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+li img:not([src]) {
+  box-sizing: border-box;
+  padding: 12px;
+}
+
+li span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#friend-matches {
+  z-index: 1;
+  align-self: start;
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 8px;
+  background: Canvas;
+}
+
+#friend-matches button,
+#muted-friends li {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+#friend-matches button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+
+#friend-matches .caption {
+  padding: 8px 10px;
 }
 
 #message {
   margin-top: 12px;
-  min-height: 20px;
   color: #cc0000;
+}
+
+#message:empty {
+  display: none;
 }
