@@ -62,12 +62,27 @@
       <div id="settings">
         <section>
           <header>
-            <h2
-              id="replacement-ratio-title"
-              title="The share of YouTube's recommendations replaced by your friends' videos."
-            >
-              From friends
-            </h2>
+            <div class="title">
+              <h2 id="replacement-ratio-title">Replace</h2>
+              <button type="button" class="info" aria-label="What this does" aria-describedby="replacement-ratio-info">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v6M12 7.5v.01" />
+                </svg>
+              </button>
+              <p id="replacement-ratio-info" class="hint" role="tooltip">
+                Replaces up to this share of YouTube's recommendations with your friends' videos.
+              </p>
+            </div>
             <output id="replacement-ratio-shown" for="replacement-ratio"></output>
           </header>
           <input
@@ -81,7 +96,7 @@
         </section>
         <section>
           <header>
-            <h2 id="avatar-align-title" title="The corner of a thumbnail where your friends' avatars sit.">Avatars</h2>
+            <h2 id="avatar-align-title">Avatars</h2>
             <fieldset id="avatar-align" aria-labelledby="avatar-align-title">
               <input id="avatar-align-left" type="radio" name="avatar-align" value="left" />
               <label for="avatar-align-left">Left</label>
@@ -92,7 +107,7 @@
         </section>
         <section>
           <header>
-            <h2 title="Friends whose recommendations you do not see.">Muted</h2>
+            <h2>Muted</h2>
           </header>
           <input
             id="friend-search"
