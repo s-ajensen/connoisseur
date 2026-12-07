@@ -21,7 +21,7 @@ function followMenuPress(watcher, event) {
 function findMenuVideo(pressed) {
   const tile = pressed.closest?.(MENU_BUTTON_SELECTOR)?.closest("yt-lockup-view-model");
   const videoId = tile ? findTileVideoId(tile) : null;
-  return videoId && { videoId, slot: tile.closest(SLOT_SELECTOR) };
+  return videoId && { videoId, slot: findSlotElement(tile) };
 }
 
 function showFriendlyMenu(watcher) {
@@ -33,7 +33,7 @@ function chooseFriendlyRows(watcher) {
   const { videoId, slot } = watcher.menuVideo ?? {};
   const recommended = watcher.ownVideos.get(videoId);
   if (typeof recommended !== "boolean") return [];
-  const isPlaced = Boolean(watcher.placed.get(slot)?.data);
+  const isPlaced = Boolean(watcher.placed.get(slot)?.item);
   return [FRIENDLY_HEADING, recommended ? UNRECOMMEND_ROW : RECOMMEND_ROW, ...(isPlaced ? [SKIP_ROW] : [])];
 }
 

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { openPage, readFixture, watcherScripts, watcherStylesheets } from "./page.js";
+import { openPage, readFixture, watcherScripts, watcherStylesheets, youtubeConfig } from "./page.js";
 import { createFakeRuntime } from "./fake-runtime.js";
 import { createManualSchedule } from "./manual-schedule.js";
+import { drawListLikeYouTube } from "./watch-page.js";
 
-const clientVersion = `<script>ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261125.00.00"});</script>`;
 export const tileData = readFileSync(new URL("../fixtures/home-tile-data.json", import.meta.url), "utf8");
 export const tileDataVideoId = JSON.parse(tileData).content.lockupViewModel.contentId;
 export const firstTile = readFixture("home-tile");
@@ -59,7 +59,7 @@ export function holdVideos(answers) {
 }
 
 export function wrapInHomePage(...tiles) {
-  return `${clientVersion}<ytd-browse page-subtype="home">${tiles.join("")}</ytd-browse>`;
+  return `<ytd-browse page-subtype="home">${tiles.join("")}</ytd-browse>`;
 }
 
 export function findTiles(page) {
@@ -84,8 +84,10 @@ export async function startOnHomePage(
     ...ownVideos
   } = {},
 ) {
-  const page = openPage(bodyHtml, { scripts: watcherScripts, stylesheets: watcherStylesheets });
+  const globals = { ytcfg: youtubeConfig };
+  const page = openPage(bodyHtml, { scripts: watcherScripts, stylesheets: watcherStylesheets, globals });
   giveTilesData(page);
+  drawListLikeYouTube(page);
   const runtime = createFakeRuntime(recommendations, { pickedVideoIds: picked, ...ownVideos });
   const schedule = createManualSchedule();
   page.watchPage({ document: page.document, runtime, schedule, fetch, random });

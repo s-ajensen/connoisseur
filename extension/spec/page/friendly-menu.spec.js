@@ -11,6 +11,7 @@ import {
   wrapInHomePage,
 } from "./helpers/home-page.js";
 import { drawTileMenuLikeYouTube, popupContainer } from "./helpers/tile-menu.js";
+import { findListTiles, listBesideVideo, readListVideoIds } from "./helpers/watch-page.js";
 
 function start(tiles, options) {
   return startOnHomePage(tiles + popupContainer, { ownVideoIds: [], ...options });
@@ -210,5 +211,16 @@ describe("the Friendly rows in a tile's menu", () => {
 
     assert.deepEqual(listChanges(runtime), [{ markVideo: "LibertyCity", status: "skipped" }]);
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "nPEbCUHV5HM"]);
+  });
+
+  it("offers Skip on a tile filled beside a video, and shows YouTube's video there again when Skip is pressed", async () => {
+    const { page, schedule } = await start(listBesideVideo, { picked: ["LibertyCity"] });
+    const list = await openMenu(page, findListTiles(page)[0]);
+
+    assert.deepEqual(listRows(list), ["Add to queue", "Share", "Friendly", "Recommend", "Skip"]);
+
+    await pressRow(list, "Skip", schedule);
+
+    assert.deepEqual(readListVideoIds(page).slice(1, -1), ["xuXHrHRZzLk", "m_HWzv5mkRg", "teTpxVcYkH4"]);
   });
 });

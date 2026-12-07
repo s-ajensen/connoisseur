@@ -2,6 +2,12 @@ html:not([connoisseur-stopped])
   ytd-browse[page-subtype="home"]
   ytd-rich-item-renderer[rendered-from-rich-grid]:not([connoisseur-settled]):has(
     a.ytLockupViewModelContentImage[href^="/watch?v="] > yt-thumbnail-view-model
+  ),
+html:not([connoisseur-stopped])
+  ytd-watch-next-secondary-results-renderer
+  ytd-item-section-renderer
+  yt-lockup-view-model:not([connoisseur-settled]):has(
+    a.ytLockupViewModelContentImage[href^="/watch?v="] > yt-thumbnail-view-model
   ) {
   visibility: hidden;
   animation: connoisseur-show-unsettled 0s 3s forwards;

@@ -3,12 +3,12 @@ const LENGTH_BADGE_STYLE = "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT";
 const WATCH_ADDRESS_PATTERN = /^(\/watch\?v=[A-Za-z0-9_-]{11}).*$/;
 
 function buildTileData(template, video) {
-  const templateVideoId = readTileVideoId(template);
-  const data = JSON.parse(JSON.stringify(template), (key, value) =>
+  const templateVideoId = readItemVideoId(template);
+  const item = JSON.parse(JSON.stringify(template), (key, value) =>
     typeof value === "string" ? renameVideo(value, templateVideoId, video.videoId) : value,
   );
-  forgetTemplateVideo(data);
-  const lockup = data.content.lockupViewModel;
+  forgetTemplateVideo(item);
+  const lockup = item.lockupViewModel;
   const metadata = lockup.metadata.lockupMetadataViewModel;
   delete lockup.themedPalette;
   keepMenuEntriesAbout(metadata, video.videoId);
@@ -16,11 +16,11 @@ function buildTileData(template, video) {
   showTitle(lockup, metadata, video.title);
   showChannel(metadata, video.channel);
   showCounts(metadata, video);
-  return data;
+  return item;
 }
 
-function readTileVideoId(data) {
-  return data?.content?.lockupViewModel?.contentId;
+function readItemVideoId(item) {
+  return item?.lockupViewModel?.contentId;
 }
 
 function renameVideo(text, from, to) {
@@ -67,6 +67,7 @@ function namesVideo(node, videoId) {
 
 function showThumbnail(thumbnail, video) {
   thumbnail.image.sources = video.thumbnails;
+  thumbnail.overlays = thumbnail.overlays.filter((overlay) => !overlay.animatedThumbnailOverlayViewModel);
   const bottom = thumbnail.overlays.map((overlay) => overlay.thumbnailBottomOverlayViewModel).find(Boolean);
   if (!bottom) return;
   delete bottom.progressBar;
@@ -83,10 +84,12 @@ function showChannel(metadata, channel) {
   avatar.avatar.avatarViewModel.image.sources = [{ url: channel.avatarUrl, width: 68, height: 68 }];
   avatar.a11yLabel = `Go to channel ${channel.name}`;
   pointAtChannel(avatar.rendererContext.commandContext.onTap.innertubeCommand, channel);
-  const { text } = findMetadataParts(metadata)[0];
+  const [name] = findMetadataParts(metadata);
+  const { text } = name;
+  delete name.icon;
   text.content = channel.name;
-  text.styleRuns.forEach((run) => (run.length = channel.name.length));
-  text.commandRuns.forEach((run) => {
+  text.styleRuns?.forEach((run) => (run.length = channel.name.length));
+  text.commandRuns?.forEach((run) => {
     run.length = channel.name.length;
     pointAtChannel(run.onTap.innertubeCommand, channel);
   });
@@ -107,5 +110,5 @@ function showCounts(metadata, video) {
 }
 
 function findMetadataParts(metadata) {
-  return metadata.metadata.contentMetadataViewModel.metadataRows[0].metadataParts;
+  return metadata.metadata.contentMetadataViewModel.metadataRows.flatMap((row) => row.metadataParts);
 }

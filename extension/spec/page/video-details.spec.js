@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { openPage } from "./helpers/page.js";
+import { openPage, youtubeConfig, youtubeContext } from "./helpers/page.js";
 
-const pageWithClientVersion = `<script>ytcfg.set({"INNERTUBE_CLIENT_NAME":"WEB","INNERTUBE_CLIENT_VERSION":"2.20261125.00.00"});</script>`;
+const scripts = ["page-world/youtube-data.js", "page/youtube-data.js", "page/video-details.js"];
 
 const next = {
   contents: {
@@ -54,14 +54,21 @@ function answerWith(answers) {
   return { fetch, requests };
 }
 
-async function fetchDetails(answers) {
-  const page = openPage(pageWithClientVersion, { scripts: ["page/video-details.js"] });
+async function fetchDetails(answers, globals = { ytcfg: youtubeConfig }) {
+  const page = openPage("", { scripts, globals });
   const { fetch, requests } = answerWith(answers);
   const details = await page.fetchVideoDetails(page.document, fetch, "LibertyCity");
   return { details: details && JSON.parse(JSON.stringify(details)), requests };
 }
 
 describe("fetchVideoDetails", () => {
+  it("asks YouTube nothing, and answers nothing, on a page YouTube gave no context", async () => {
+    const { details, requests } = await fetchDetails({ next, player: describePlayer("234") }, {});
+
+    assert.equal(details, null);
+    assert.deepEqual(requests, []);
+  });
+
   it("answers nothing when YouTube refuses a question", async () => {
     assert.equal((await fetchDetails({ next, player: null })).details, null);
   });
@@ -74,7 +81,7 @@ describe("fetchVideoDetails", () => {
     assert.equal((await fetchDetails({ next: { contents: {} }, player: {} })).details, null);
   });
 
-  it("asks YouTube about the video as the page's own client version", async () => {
+  it("asks YouTube about the video with the page's own context, unchanged", async () => {
     const { requests } = await fetchDetails({ next, player: describePlayer("234") });
 
     assert.deepEqual(requests.map((request) => request.url).sort(), [
@@ -83,10 +90,7 @@ describe("fetchVideoDetails", () => {
     ]);
     for (const request of requests) {
       assert.equal(request.method, "POST");
-      assert.deepEqual(request.body, {
-        context: { client: { clientName: "WEB", clientVersion: "2.20261125.00.00" } },
-        videoId: "LibertyCity",
-      });
+      assert.deepEqual(request.body, { context: youtubeContext, videoId: "LibertyCity" });
     }
   });
 
@@ -107,6 +111,19 @@ describe("fetchVideoDetails", () => {
         avatarUrl: "https://yt3.ggpht.com/roman=s88",
       },
     });
+  });
+
+  it("reads the views of a video whose count YouTube gives only in its shortest form", async () => {
+    const counted = structuredClone(next);
+    const [{ videoPrimaryInfoRenderer }] = counted.contents.twoColumnWatchNextResults.results.results.contents;
+    videoPrimaryInfoRenderer.viewCount.videoViewCountRenderer = {
+      viewCount: { simpleText: "7,167,791,947 views" },
+      extraShortViewCount: { simpleText: "7.1B" },
+    };
+
+    const { details } = await fetchDetails({ next: counted, player: describePlayer("234") });
+
+    assert.equal(details.views, "7.1B");
   });
 
   it("writes the length of a video over an hour with its hours", async () => {

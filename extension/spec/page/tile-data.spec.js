@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openPage } from "./helpers/page.js";
 
-const template = JSON.parse(readFileSync(new URL("fixtures/home-tile-data.json", import.meta.url), "utf8"));
-const templateVideoId = template.content.lockupViewModel.contentId;
+const template = readFixture("home-tile-data").content;
+const templateVideoId = template.lockupViewModel.contentId;
+const templateBesideVideo = readFixture("watch-tile-data");
 
 const video = {
   videoId: "LibertyCity",
@@ -21,13 +22,17 @@ const video = {
   },
 };
 
+function readFixture(name) {
+  return JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), "utf8"));
+}
+
 function build(given = template) {
   return JSON.parse(JSON.stringify(openPage("", { scripts: ["page/tile-data.js"] }).buildTileData(given, video)));
 }
 
 function giveMenu(...entries) {
   const given = structuredClone(template);
-  const { menuButton } = given.content.lockupViewModel.metadata.lockupMetadataViewModel;
+  const { menuButton } = given.lockupViewModel.metadata.lockupMetadataViewModel;
   menuButton.buttonViewModel.onTap.innertubeCommand.showSheetCommand = {
     panelLoadingStrategy: { inlineContent: { sheetViewModel: { content: { listViewModel: { listItems: entries } } } } },
   };
@@ -39,7 +44,7 @@ function describeEntry(title, innertubeCommand) {
 }
 
 function listMenuEntries(built) {
-  const { menuButton } = built.content.lockupViewModel.metadata.lockupMetadataViewModel;
+  const { menuButton } = built.lockupViewModel.metadata.lockupMetadataViewModel;
   const { innertubeCommand } = menuButton.buttonViewModel.onTap;
   return innertubeCommand.showSheetCommand.panelLoadingStrategy.inlineContent.sheetViewModel.content.listViewModel.listItems.map(
     (entry) => ({
@@ -61,6 +66,11 @@ function findBottomOverlay(lockup) {
   return lockup.contentImage.thumbnailViewModel.overlays.map((overlay) => overlay.thumbnailBottomOverlayViewModel).find(Boolean);
 }
 
+function listMetadataRows(built) {
+  const { metadataRows } = built.lockupViewModel.metadata.lockupMetadataViewModel.metadata.contentMetadataViewModel;
+  return metadataRows.map((row) => row.metadataParts.map((part) => part.text.content));
+}
+
 describe("buildTileData", () => {
   it("leaves the tile it copies unchanged", () => {
     const given = structuredClone(template);
@@ -73,13 +83,13 @@ describe("buildTileData", () => {
   it("names the new video everywhere the copied tile named its own", () => {
     const built = build();
 
-    assert.equal(built.content.lockupViewModel.contentId, "LibertyCity");
+    assert.equal(built.lockupViewModel.contentId, "LibertyCity");
     assert.equal(JSON.stringify(built).includes(templateVideoId), false);
-    assert.equal(built.content.lockupViewModel.rendererContext.commandContext.onTap.innertubeCommand.watchEndpoint.videoId, "LibertyCity");
+    assert.equal(built.lockupViewModel.rendererContext.commandContext.onTap.innertubeCommand.watchEndpoint.videoId, "LibertyCity");
   });
 
   it("drops the copied tile's preview token and playback address, keeping only the video to preview", () => {
-    const { itemPlayback } = build().content.lockupViewModel;
+    const { itemPlayback } = build().lockupViewModel;
     const { innertubeCommand } = itemPlayback.inlinePlayerData.onVisible;
 
     assert.equal(JSON.stringify(build()).includes("preview-token"), false);
@@ -89,14 +99,31 @@ describe("buildTileData", () => {
   });
 
   it("drops the copied tile's colours and watch progress", () => {
-    const { lockupViewModel } = build().content;
+    const { lockupViewModel } = build();
 
     assert.equal("themedPalette" in lockupViewModel, false);
     assert.equal("progressBar" in findBottomOverlay(lockupViewModel), false);
   });
 
+  it("drops the animated thumbnail of the copied tile's video", () => {
+    const given = structuredClone(templateBesideVideo);
+    const animated = { thumbnail: { sources: [{ url: "https://i.ytimg.com/an_webp/xuXHrHRZzLk/mqdefault_6s.webp" }] } };
+    given.lockupViewModel.contentImage.thumbnailViewModel.overlays.push({ animatedThumbnailOverlayViewModel: animated });
+
+    const { overlays } = build(given).lockupViewModel.contentImage.thumbnailViewModel;
+
+    assert.deepEqual(overlays.flatMap(Object.keys), ["thumbnailBottomOverlayViewModel"]);
+  });
+
+  it("drops the mark that says the copied tile's channel is verified", () => {
+    const metadata = build(templateBesideVideo).lockupViewModel.metadata.lockupMetadataViewModel;
+    const [channel] = metadata.metadata.contentMetadataViewModel.metadataRows[0].metadataParts;
+
+    assert.equal("icon" in channel, false);
+  });
+
   it("drops the menu when no entry in it names the video", () => {
-    const { lockupViewModel } = build(giveMenu(notInterested)).content;
+    const { lockupViewModel } = build(giveMenu(notInterested));
 
     assert.equal("menuButton" in lockupViewModel.metadata.lockupMetadataViewModel, false);
   });
@@ -110,7 +137,7 @@ describe("buildTileData", () => {
   });
 
   it("shows the new video's thumbnail and length", () => {
-    const { lockupViewModel } = build().content;
+    const { lockupViewModel } = build();
 
     assert.deepEqual(lockupViewModel.contentImage.thumbnailViewModel.image.sources, video.thumbnails);
     assert.deepEqual(
@@ -120,18 +147,18 @@ describe("buildTileData", () => {
   });
 
   it("shows the new video's title, views and age", () => {
-    const metadata = build().content.lockupViewModel.metadata.lockupMetadataViewModel;
-    const parts = metadata.metadata.contentMetadataViewModel.metadataRows[0].metadataParts;
+    const built = build();
 
-    assert.equal(metadata.title.content, "The Cousins Bellic");
-    assert.deepEqual(
-      parts.map((part) => part.text.content),
-      ["Roman's Taxi Depot", "55K", "1y ago"],
-    );
+    assert.equal(built.lockupViewModel.metadata.lockupMetadataViewModel.title.content, "The Cousins Bellic");
+    assert.deepEqual(listMetadataRows(built), [["Roman's Taxi Depot", "55K", "1y ago"]]);
+  });
+
+  it("shows the channel, views and age in reading order on a tile beside a video, which splits them over two rows", () => {
+    assert.deepEqual(listMetadataRows(build(templateBesideVideo)), [["Roman's Taxi Depot"], ["55K", "1y ago"]]);
   });
 
   it("shows the new video's channel, and links its name and avatar to it", () => {
-    const metadata = build().content.lockupViewModel.metadata.lockupMetadataViewModel;
+    const metadata = build().lockupViewModel.metadata.lockupMetadataViewModel;
     const avatar = metadata.image.decoratedAvatarViewModel;
     const [name] = metadata.metadata.contentMetadataViewModel.metadataRows[0].metadataParts;
     const commands = [avatar.rendererContext.commandContext.onTap.innertubeCommand, name.text.commandRuns[0].onTap.innertubeCommand];

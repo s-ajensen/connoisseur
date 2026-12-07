@@ -11,6 +11,12 @@ const extensionWorld = contentScripts.find((entry) => entry.world !== "MAIN");
 
 export const watcherScripts = [...pageWorld.js, ...extensionWorld.js.filter((script) => script !== "page/run.js")];
 export const watcherStylesheets = extensionWorld.css;
+export const youtubeContext = {
+  client: { clientName: "WEB", clientVersion: "2.20261125.00.00", configInfo: { appInstallData: "CLibertyCity" } },
+  user: { lockedSafetyMode: false },
+  request: { useSsl: true },
+};
+export const youtubeConfig = { get: (name) => ({ INNERTUBE_CONTEXT: youtubeContext })[name] };
 
 export function openPage(bodyHtml, { scripts = [], stylesheets = [], globals = {}, path = "/" } = {}) {
   const dom = new JSDOM(`<!doctype html><html><body>${bodyHtml}</body></html>`, {

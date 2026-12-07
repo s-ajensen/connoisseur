@@ -1,18 +1,9 @@
-const CLIENT_VERSION_PATTERN = /"INNERTUBE_CLIENT_VERSION":"([^"]+)"/;
-
 async function fetchVideoDetails(document, fetch, videoId) {
-  const context = { client: { clientName: "WEB", clientVersion: readClientVersion(document) } };
+  const context = readPageContext(document);
+  if (!context) return null;
   const ask = (name) => askYouTube(fetch, name, { context, videoId });
   const [next, player] = await Promise.all([ask("next"), ask("player")]);
   return next && player ? readVideoDetails(videoId, next, player) : null;
-}
-
-function readClientVersion(document) {
-  for (const script of document.scripts) {
-    const found = CLIENT_VERSION_PATTERN.exec(script.textContent);
-    if (found) return found[1];
-  }
-  return null;
 }
 
 async function askYouTube(fetch, name, body) {
@@ -34,12 +25,13 @@ function readVideoDetails(videoId, next, player) {
   const owner = shown.map((part) => part.videoSecondaryInfoRenderer).find(Boolean)?.owner?.videoOwnerRenderer;
   const details = player.videoDetails;
   if (!counts || !owner || !details) return null;
+  const count = counts.viewCount?.videoViewCountRenderer;
   return {
     videoId,
     title: details.title,
     length: formatLength(Number(details.lengthSeconds)),
     thumbnails: details.thumbnail.thumbnails,
-    views: (counts.viewCount?.videoViewCountRenderer?.shortViewCount?.simpleText ?? "").replace(/ views?$/, ""),
+    views: ((count?.shortViewCount ?? count?.extraShortViewCount)?.simpleText ?? "").replace(/ views?$/, ""),
     age: counts.relativeDateText?.simpleText ?? "",
     channel: {
       name: owner.title.runs[0].text,

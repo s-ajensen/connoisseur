@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { openPage, watcherScripts, watcherStylesheets } from "./helpers/page.js";
+import { openPage, readFixture, watcherScripts, watcherStylesheets, youtubeConfig } from "./helpers/page.js";
 import { createFakeRuntime } from "./helpers/fake-runtime.js";
 import { createManualSchedule } from "./helpers/manual-schedule.js";
 import {
@@ -21,11 +21,18 @@ import {
   tileDataVideoId,
   wrapInHomePage,
 } from "./helpers/home-page.js";
+import {
+  findListTiles,
+  listBesideVideo,
+  loadMoreLikeYouTube,
+  openVideoLikeYouTube,
+  readListVideoIds,
+} from "./helpers/watch-page.js";
 
 const niko = { nickname: "Niko Bellic", avatarUrl: "https://avatars.example/niko.jpg" };
 
-function listShown(page) {
-  return findTiles(page).map((tile) => page.getComputedStyle(tile).visibility === "visible");
+function listShown(page, tiles = findTiles(page)) {
+  return tiles.map((tile) => page.getComputedStyle(tile).visibility === "visible");
 }
 
 function appendTile(page, tile) {
@@ -59,6 +66,15 @@ describe("the slots stylesheet", () => {
 
     assert.deepEqual(listShown(page), [false, false, true, true, true]);
   });
+
+  it("hides a video tile beside a video until it is settled, and no other tile", () => {
+    const page = openPage(listBesideVideo, { stylesheets: watcherStylesheets });
+    const [, settledTile, lastTile] = findListTiles(page);
+    settledTile.setAttribute("connoisseur-settled", "");
+    lastTile.insertAdjacentHTML("afterend", readFixture("playlist-tile"));
+
+    assert.deepEqual(listShown(page, findListTiles(page)), [false, true, false, true]);
+  });
 });
 
 describe("fillSlots", () => {
@@ -85,7 +101,8 @@ describe("fillSlots", () => {
   });
 
   it("leaves a tile alone when its own data lacks what a home page tile has", async () => {
-    const page = openPage(wrapInHomePage(firstTile), { scripts: watcherScripts, stylesheets: watcherStylesheets });
+    const globals = { ytcfg: youtubeConfig };
+    const page = openPage(wrapInHomePage(firstTile), { scripts: watcherScripts, stylesheets: watcherStylesheets, globals });
     const [tile] = findTiles(page);
     tile.data = { content: { lockupViewModel: { contentId: "Bg9LC73_SDo", metadata: { lockupMetadataViewModel: {} } } } };
     const schedule = createManualSchedule();
@@ -119,6 +136,21 @@ describe("fillSlots", () => {
     assert.deepEqual(readPickQuestions(runtime).at(-1).placedVideoIds, ["LibertyCity"]);
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "nPEbCUHV5HM", "RomansCabs1"]);
     assert.deepEqual(listShown(page), [true, true, true]);
+  });
+
+  it("writes nothing for the tiles of a list that left the page while its videos were picked", async () => {
+    const answers = [{ add: ["LibertyCity"] }, { add: ["BohanBridge"], drop: ["LibertyCity"] }];
+    const { page, schedule } = await startOnHomePage(listBesideVideo, {
+      picked: () => {
+        if (answers.length === 1) openVideoLikeYouTube(page, "AlgonquinBr");
+        return answers.shift();
+      },
+    });
+
+    loadMoreLikeYouTube(page, "RomansCabs1");
+    await schedule.settle();
+
+    assert.deepEqual(readListVideoIds(page), ["adSlotRenderer", "AlgonquinBr", "continuationItemRenderer"]);
   });
 
   it("gives a tile no video in the round that drops its placed video", async () => {
@@ -156,12 +188,34 @@ describe("fillSlots", () => {
     ]);
   });
 
+  it("asks about the tiles beside a video apart from the home page's tiles", async () => {
+    const { runtime } = await startOnHomePage(wrapInHomePage(firstTile) + listBesideVideo);
+
+    assert.deepEqual(readPickQuestions(runtime), [
+      { tiles: 1, placedVideoIds: [], shownVideoIds: ["Bg9LC73_SDo"] },
+      { tiles: 3, placedVideoIds: [], shownVideoIds: ["xuXHrHRZzLk", "m_HWzv5mkRg", "teTpxVcYkH4"] },
+    ]);
+  });
+
   it("gives a tile the picked video, drawn from that tile's own data", async () => {
     const { page } = await startOnHomePage(wrapInHomePage(firstTile, secondTile), { picked: ["LibertyCity"] });
     const [filled] = findTiles(page);
 
     assert.deepEqual(readTileVideoIds(page), ["LibertyCity", "nPEbCUHV5HM"]);
     assert.equal(filled.data.content.lockupViewModel.metadata.lockupMetadataViewModel.title.content, "The Cousins Bellic");
+  });
+
+  it("gives a tile beside a video the picked video in the list's item for it, and shows the tile YouTube draws", async () => {
+    const { page } = await startOnHomePage(listBesideVideo, { picked: ["LibertyCity"] });
+
+    assert.deepEqual(readListVideoIds(page), [
+      "adSlotRenderer",
+      "LibertyCity",
+      "m_HWzv5mkRg",
+      "teTpxVcYkH4",
+      "continuationItemRenderer",
+    ]);
+    assert.deepEqual(listShown(page, findListTiles(page)), [true, true, true]);
   });
 
   it("shows the tiles it does not fill once the picks arrive, and keeps the tile it fills hidden", async () => {
@@ -213,6 +267,23 @@ describe("fillSlots", () => {
     assert.deepEqual(readTileVideoIds(page), ["LibertyCity", "nPEbCUHV5HM", "BohanBridge"]);
   });
 
+  it("takes the tile YouTube drew anew beside a video as placed, and fills only a new tile when more load", async () => {
+    const picks = [["LibertyCity"], ["BohanBridge"]];
+    const { page, runtime, schedule } = await startOnHomePage(listBesideVideo, {
+      picked: () => ({ add: picks.shift() }),
+    });
+
+    loadMoreLikeYouTube(page, "RomansCabs1");
+    await schedule.settle();
+
+    assert.deepEqual(readPickQuestions(runtime).at(-1), {
+      tiles: 4,
+      placedVideoIds: ["LibertyCity"],
+      shownVideoIds: ["LibertyCity", "m_HWzv5mkRg", "teTpxVcYkH4", "RomansCabs1"],
+    });
+    assert.deepEqual(readListVideoIds(page).slice(1, -1), ["LibertyCity", "m_HWzv5mkRg", "teTpxVcYkH4", "BohanBridge"]);
+  });
+
   it("hides a tile the user can see to give it a video, when it is told to look at every tile again", async () => {
     const { page, runtime, schedule } = await startOnHomePage(wrapInHomePage(firstTile, secondTile));
 
@@ -242,6 +313,37 @@ describe("fillSlots", () => {
 
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "nPEbCUHV5HM", "RomansCabs1"]);
     assert.deepEqual(listShown(page), [true, true, true]);
+  });
+
+  it("gives a tile beside a video YouTube's item back when its placed video is dropped, and no other video", async () => {
+    const answers = [{ add: ["LibertyCity"] }, { drop: ["LibertyCity"] }];
+    const { page, schedule } = await startOnHomePage(listBesideVideo, {
+      picked: () => answers.shift() ?? { add: ["BohanBridge"] },
+    });
+
+    loadMoreLikeYouTube(page, "RomansCabs1");
+    await schedule.settle();
+
+    assert.deepEqual(readListVideoIds(page).slice(1, -1), ["xuXHrHRZzLk", "m_HWzv5mkRg", "teTpxVcYkH4", "RomansCabs1"]);
+    assert.deepEqual(listShown(page, findListTiles(page)), [true, true, true, true]);
+  });
+
+  it("takes a tile YouTube shows on its own as not placed, when its video was placed and given back earlier", async () => {
+    const answers = [{ add: ["LibertyCity"] }, { drop: ["LibertyCity"] }];
+    const { page, runtime, schedule } = await startOnHomePage(wrapInHomePage(firstTile, secondTile), {
+      picked: () => answers.shift(),
+    });
+    appendTile(page, thirdTile);
+    await schedule.settle();
+
+    appendTile(page, thirdTile.replaceAll("RomansCabs1", "LibertyCity"));
+    await schedule.settle();
+
+    assert.deepEqual(readPickQuestions(runtime).at(-1), {
+      tiles: 4,
+      placedVideoIds: [],
+      shownVideoIds: ["Bg9LC73_SDo", "nPEbCUHV5HM", "RomansCabs1", "LibertyCity"],
+    });
   });
 
   it("puts a placed video back at once when YouTube resets its tile", async () => {

@@ -1,0 +1,230 @@
+{
+  "lockupViewModel": {
+    "contentImage": {
+      "thumbnailViewModel": {
+        "image": {
+          "sources": [
+            {
+              "url": "https://i.ytimg.com/vi/xuXHrHRZzLk/hqdefault.jpg",
+              "width": 168,
+              "height": 94
+            },
+            {
+              "url": "https://i.ytimg.com/vi/xuXHrHRZzLk/hqdefault.jpg",
+              "width": 336,
+              "height": 188
+            }
+          ]
+        },
+        "overlays": [
+          {
+            "thumbnailBottomOverlayViewModel": {
+              "badges": [
+                {
+                  "thumbnailBadgeViewModel": {
+                    "icon": {
+                      "sources": [
+                        {
+                          "clientResource": {
+                            "imageName": "MUSIC"
+                          }
+                        }
+                      ]
+                    },
+                    "text": "29:15",
+                    "badgeStyle": "opaque",
+                    "animationActivationTargetId": "xuXHrHRZzLk",
+                    "animationActivationEntityKey": "opaque",
+                    "lottieData": {
+                      "url": "opaque",
+                      "settings": {
+                        "loop": true,
+                        "autoplay": true
+                      }
+                    },
+                    "animatedText": "Now playing",
+                    "animationActivationEntitySelectorType": "opaque",
+                    "inlinePlaybackBadgeData": {
+                      "replicateAsTimestamp": true
+                    },
+                    "rendererContext": {
+                      "accessibilityContext": {
+                        "label": "29 minutes, 15 seconds"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "metadata": {
+      "lockupMetadataViewModel": {
+        "title": {
+          "content": "The Legend of Zelda Orchestra Concert [Nintendo Live 2024 TOKYO]"
+        },
+        "image": {
+          "decoratedAvatarViewModel": {
+            "avatar": {
+              "avatarViewModel": {
+                "image": {
+                  "sources": [
+                    {
+                      "url": "https://yt3.ggpht.com/XhgXicwwFQ0xJbYibUQy-q4DWEOMOZ82s9MeUUvecECJtbDmBU56LADFf--CiB-Qme6jVoP7fQ=s68-c-k-c0x00ffffff-no-rj",
+                      "width": 68,
+                      "height": 68
+                    }
+                  ]
+                },
+                "avatarImageSize": "AVATAR_SIZE_M"
+              }
+            },
+            "a11yLabel": "Go to channel Nintendo of America",
+            "rendererContext": {
+              "commandContext": {
+                "onTap": {
+                  "innertubeCommand": {
+                    "clickTrackingParams": "tracking",
+                    "commandMetadata": {
+                      "webCommandMetadata": {
+                        "url": "/@NintendoAmerica",
+                        "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                        "rootVe": 3611,
+                        "apiUrl": "/youtubei/v1/browse"
+                      }
+                    },
+                    "browseEndpoint": {
+                      "browseId": "UCGIY_O-8vW4rfX98KlMkvRg",
+                      "canonicalBaseUrl": "/@NintendoAmerica"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "contentMetadataViewModel": {
+            "metadataRows": [
+              {
+                "metadataParts": [
+                  {
+                    "text": {
+                      "content": "Nintendo of America"
+                    },
+                    "icon": {
+                      "name": "CHECK_CIRCLE_FILLED",
+                      "height": 14,
+                      "width": 14,
+                      "accessibilityLabel": "Verified"
+                    }
+                  }
+                ]
+              },
+              {
+                "metadataParts": [
+                  {
+                    "text": {
+                      "content": "8.2M"
+                    },
+                    "accessibilityLabel": "8.2 million views",
+                    "leadingIcon": {
+                      "name": "PLAY_ARROW_OUTLINED",
+                      "height": 12,
+                      "width": 12,
+                      "marginEndToken": {
+                        "spacing": 2
+                      }
+                    }
+                  },
+                  {
+                    "text": {
+                      "content": "2y ago"
+                    },
+                    "accessibilityLabel": "2 years ago"
+                  }
+                ]
+              }
+            ],
+            "delimiter": " "
+          }
+        },
+        "menuButton": {
+          "buttonViewModel": {
+            "iconName": "MORE_VERT",
+            "onTap": {
+              "innertubeCommand": {
+                "clickTrackingParams": "tracking",
+                "showSheetCommand": "menu for xuXHrHRZzLk"
+              }
+            },
+            "accessibilityText": "More actions",
+            "style": "opaque",
+            "trackingParams": "tracking",
+            "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+            "buttonSize": "opaque",
+            "state": "opaque"
+          }
+        }
+      }
+    },
+    "contentId": "xuXHrHRZzLk",
+    "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+    "themedPalette": {
+      "lightThemePalette": {
+        "baseBackground": 1
+      },
+      "darkThemePalette": {
+        "baseBackground": 2
+      }
+    },
+    "rendererContext": {
+      "loggingContext": {
+        "loggingDirectives": {
+          "trackingParams": "tracking",
+          "visibility": {
+            "types": "12"
+          }
+        }
+      },
+      "accessibilityContext": {
+        "label": "The Legend of Zelda Orchestra Concert [Nintendo Live 2024 TOKYO] 29 minutes"
+      },
+      "commandContext": {
+        "onTap": {
+          "innertubeCommand": {
+            "clickTrackingParams": "tracking",
+            "commandMetadata": {
+              "webCommandMetadata": {
+                "url": "/watch?v=xuXHrHRZzLk&list=RDxuXHrHRZzLk&start_radio=1&pp=player-token-for-xuXHrHRZzLk",
+                "webPageType": "WEB_PAGE_TYPE_WATCH",
+                "rootVe": 3832
+              }
+            },
+            "watchEndpoint": {
+              "videoId": "xuXHrHRZzLk",
+              "playlistId": "RDxuXHrHRZzLk",
+              "params": "opaque",
+              "playerParams": "player-token-for-xuXHrHRZzLk",
+              "nofollow": true,
+              "loggingContext": {
+                "vssLoggingContext": {
+                  "serializedContextData": "opaque"
+                }
+              },
+              "watchEndpointSupportedOnesieConfig": {
+                "html5PlaybackOnesieConfig": {
+                  "commonConfig": {
+                    "url": "https://playback.example/initplayback?id=xuXHrHRZzLk"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

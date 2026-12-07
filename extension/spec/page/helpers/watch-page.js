@@ -1,3 +1,17 @@
+import { readFileSync } from "node:fs";
+import { readFixture } from "./page.js";
+
+const list = readFixture("watch-list");
+const [listTile] = /<yt-lockup-view-model.*?<\/yt-lockup-view-model>/s.exec(list);
+const listItem = readFileSync(new URL("../fixtures/watch-tile-data.json", import.meta.url), "utf8");
+const listItemVideoId = JSON.parse(listItem).lockupViewModel.contentId;
+
+export const listBesideVideo = `
+  <div id="related">
+    <ytd-watch-next-secondary-results-renderer><div id="items">${list}</div></ytd-watch-next-secondary-results-renderer>
+  </div>
+`;
+
 export const watchPage = `
   <ytd-watch-metadata>
     <ytd-menu-renderer><div id="top-level-buttons-computed"></div></ytd-menu-renderer>
@@ -21,6 +35,41 @@ export const youtubeButtons = [
   },
 ];
 
+export function findListTiles(page) {
+  return Array.from(page.document.querySelectorAll("ytd-item-section-renderer yt-lockup-view-model"));
+}
+
+export function readListVideoIds(page) {
+  const { contents } = page.document.querySelector("ytd-item-section-renderer").data;
+  return contents.map((item) => item.lockupViewModel?.contentId ?? Object.keys(item)[0]);
+}
+
+export function drawListLikeYouTube(page) {
+  const section = page.document.querySelector("ytd-item-section-renderer");
+  if (!section) return;
+  const items = findListTiles(page).map((tile) => describeListItem(readListTileVideoId(tile)));
+  section.data = { contents: [{ adSlotRenderer: {} }, ...items, { continuationItemRenderer: {} }] };
+  section.splice = (path, index, count, item) => {
+    path.split(".").reduce((holder, key) => holder[key], section).splice(index, count, item);
+    const drawn = section.querySelector(":scope > #contents").children[index];
+    drawn.replaceWith(drawListTile(page, item.lockupViewModel.contentId));
+  };
+}
+
+export function loadMoreLikeYouTube(page, ...videoIds) {
+  const section = page.document.querySelector("ytd-item-section-renderer");
+  section.data.contents.splice(-1, 0, ...videoIds.map(describeListItem));
+  const tiles = videoIds.map((videoId) => drawListTile(page, videoId));
+  section.querySelector("ytd-continuation-item-renderer").before(...tiles);
+}
+
+export function openVideoLikeYouTube(page, ...videoIds) {
+  const section = page.document.querySelector("ytd-item-section-renderer");
+  findListTiles(page).forEach((tile) => tile.remove());
+  section.data = { contents: [{ adSlotRenderer: {} }, { continuationItemRenderer: {} }] };
+  loadMoreLikeYouTube(page, ...videoIds);
+}
+
 export function drawMenuLikeYouTube(page) {
   const menu = page.document.querySelector("ytd-menu-renderer");
   const written = [];
@@ -35,6 +84,20 @@ export function drawMenuLikeYouTube(page) {
   });
   menu.data = { topLevelButtons: structuredClone(youtubeButtons), trackingParams: "tracking" };
   return { menu, written };
+}
+
+function describeListItem(videoId) {
+  return JSON.parse(listItem.replaceAll(listItemVideoId, videoId));
+}
+
+function readListTileVideoId(tile) {
+  return new URL(tile.querySelector("a.ytLockupViewModelContentImage").href).searchParams.get("v");
+}
+
+function drawListTile(page, videoId) {
+  const holder = page.document.createElement("div");
+  holder.innerHTML = listTile.replaceAll(listItemVideoId, videoId);
+  return holder.firstElementChild;
 }
 
 function drawButtons(document, menu, buttons) {
