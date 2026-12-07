@@ -12,6 +12,7 @@ import {
   holdVideos,
   next,
   player,
+  playlistTile,
   readTileVideoIds,
   secondTile,
   startOnHomePage,
@@ -52,10 +53,11 @@ function readPickQuestions(runtime) {
 describe("the slots stylesheet", () => {
   it("hides a home page video tile until it is settled, and no other tile", () => {
     const settledTile = firstTile.replace("<ytd-rich-item-renderer", "<ytd-rich-item-renderer connoisseur-settled");
-    const mixTile = secondTile.replace("/watch?v=nPEbCUHV5HM", "/watch?v=nPEbCUHV5HM&amp;list=RDnPEbCUHV5HM");
-    const page = openPage(wrapInHomePage(firstTile, settledTile, mixTile) + thirdTile, { stylesheets: watcherStylesheets });
+    const radioTile = secondTile.replaceAll("/watch?v=nPEbCUHV5HM", "/watch?v=nPEbCUHV5HM&amp;list=RDnPEbCUHV5HM");
+    const homePage = wrapInHomePage(firstTile, radioTile, settledTile, playlistTile);
+    const page = openPage(homePage + thirdTile, { stylesheets: watcherStylesheets });
 
-    assert.deepEqual(listShown(page), [false, true, true, true]);
+    assert.deepEqual(listShown(page), [false, false, true, true, true]);
   });
 });
 
@@ -146,8 +148,8 @@ describe("fillSlots", () => {
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "LibertyCity"]);
   });
 
-  it("tells how many tiles the page has, which videos it placed and which videos it shows", async () => {
-    const { runtime } = await startOnHomePage(wrapInHomePage(firstTile, secondTile));
+  it("tells how many video tiles the page has, which videos it placed and which videos it shows", async () => {
+    const { runtime } = await startOnHomePage(wrapInHomePage(firstTile, playlistTile, secondTile));
 
     assert.deepEqual(readPickQuestions(runtime), [
       { tiles: 2, placedVideoIds: [], shownVideoIds: ["Bg9LC73_SDo", "nPEbCUHV5HM"] },

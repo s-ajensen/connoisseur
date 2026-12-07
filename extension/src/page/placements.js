@@ -8,6 +8,11 @@ function findPlacements(root) {
   return Object.entries(PLACEMENT_SELECTORS).flatMap(([place, selector]) => findPlacementsMatching(root, place, selector));
 }
 
+function findTileVideoId(tile) {
+  const thumbnail = tile.querySelector(PLACEMENT_SELECTORS.tile);
+  return thumbnail ? findVideoId(thumbnail.closest("a")) : null;
+}
+
 function findPlacementsMatching(root, place, selector) {
   return Array.from(root.querySelectorAll(selector), (element) => ({
     place,
@@ -17,12 +22,11 @@ function findPlacementsMatching(root, place, selector) {
 }
 
 function findVideoId(link) {
-  const parameters = new URLSearchParams(link.search);
-  if (!isSingleVideoLink(link, parameters)) return null;
-  const videoId = parameters.get("v");
+  if (!isWatchLink(link)) return null;
+  const videoId = new URLSearchParams(link.search).get("v");
   return VIDEO_ID_PATTERN.test(videoId) ? videoId : null;
 }
 
-function isSingleVideoLink(link, parameters) {
-  return link.origin === link.ownerDocument.location.origin && link.pathname === "/watch" && !parameters.has("list");
+function isWatchLink(link) {
+  return link.origin === link.ownerDocument.location.origin && link.pathname === "/watch";
 }

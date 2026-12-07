@@ -4,14 +4,13 @@ import {
   drawLikeYouTube,
   findTiles,
   firstTile,
+  playlistTile,
   readTileVideoIds,
   secondTile,
   startOnHomePage,
   wrapInHomePage,
 } from "./helpers/home-page.js";
 import { drawTileMenuLikeYouTube, popupContainer } from "./helpers/tile-menu.js";
-
-const mixTile = secondTile.replace("/watch?v=nPEbCUHV5HM", "/watch?v=nPEbCUHV5HM&amp;list=RDnPEbCUHV5HM");
 
 function start(tiles, options) {
   return startOnHomePage(tiles + popupContainer, { ownVideoIds: [], ...options });
@@ -66,7 +65,8 @@ describe("the Friendly rows in a tile's menu", () => {
   });
 
   it("adds nothing to the menu of a tile that shows a playlist", async () => {
-    const { page } = await start(mixTile);
+    const firstVideoTile = firstTile.replaceAll("Bg9LC73_SDo", "UuizNQUOFCI");
+    const { page } = await start(playlistTile + firstVideoTile);
 
     assert.deepEqual(listRows(await openMenu(page, findTiles(page)[0])), ["Add to queue", "Share"]);
   });

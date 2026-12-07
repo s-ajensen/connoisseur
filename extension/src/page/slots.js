@@ -1,5 +1,4 @@
 const SLOT_SELECTOR = 'ytd-browse[page-subtype="home"] ytd-rich-item-renderer[rendered-from-rich-grid]';
-const SLOT_LINK_SELECTOR = "a.ytLockupViewModelContentImage";
 const SETTLED_ATTRIBUTE = "connoisseur-settled";
 const STOPPED_ATTRIBUTE = "connoisseur-stopped";
 
@@ -23,13 +22,8 @@ async function fillSlots(watcher) {
 function findSlots(document) {
   return Array.from(document.querySelectorAll(SLOT_SELECTOR), (element) => ({
     element,
-    videoId: findSlotVideoId(element),
+    videoId: findTileVideoId(element),
   })).filter((slot) => slot.videoId !== null);
-}
-
-function findSlotVideoId(element) {
-  const link = element.querySelector(SLOT_LINK_SELECTOR);
-  return link ? findVideoId(link) : null;
 }
 
 function knowsRecommenders(watcher, slots) {
@@ -96,7 +90,7 @@ function keepPlacedVideos(watcher, changes) {
     const placed = watcher.placed.get(element);
     if (!placed?.data) continue;
     if (readTileVideoId(readElementData(element)) !== placed.videoId) writeElementData(element, placed.data);
-    else if (findSlotVideoId(element) === placed.videoId) showTile(element);
+    else if (findTileVideoId(element) === placed.videoId) showTile(element);
   }
 }
 

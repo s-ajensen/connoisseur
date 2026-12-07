@@ -20,8 +20,7 @@ function followMenuPress(watcher, event) {
 
 function findMenuVideo(pressed) {
   const tile = pressed.closest?.(MENU_BUTTON_SELECTOR)?.closest("yt-lockup-view-model");
-  const link = tile?.querySelector(SLOT_LINK_SELECTOR);
-  const videoId = link ? findVideoId(link) : null;
+  const videoId = tile ? findTileVideoId(tile) : null;
   return videoId && { videoId, slot: tile.closest(SLOT_SELECTOR) };
 }
 

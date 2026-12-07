@@ -9,6 +9,8 @@ export const tileDataVideoId = JSON.parse(tileData).content.lockupViewModel.cont
 export const firstTile = readFixture("home-tile");
 export const secondTile = readFixture("subscriptions-tile");
 export const thirdTile = secondTile.replaceAll("nPEbCUHV5HM", "RomansCabs1");
+const playlist = readFixture("playlist-tile");
+export const playlistTile = `<ytd-rich-item-renderer rendered-from-rich-grid>${playlist}</ytd-rich-item-renderer>`;
 
 export const next = {
   contents: {

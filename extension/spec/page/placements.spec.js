@@ -5,6 +5,7 @@ import { openPage, readFixture } from "./helpers/page.js";
 const homeTile = readFixture("home-tile");
 const subscriptionsTile = readFixture("subscriptions-tile");
 const shelfTile = readFixture("shelf-tile");
+const playlistTile = readFixture("playlist-tile");
 const idlePreview = `<ytd-app>${readFixture("idle-preview")}</ytd-app>`;
 const playingPreview = `<ytd-app>${readFixture("playing-preview")}</ytd-app>`;
 
@@ -15,6 +16,11 @@ function findPlacements(bodyHtml) {
 
 function findOnPage(page) {
   return Array.from(page.findPlacements(page.document), ({ place, element, videoId }) => ({ place, element, videoId }));
+}
+
+function findTileVideoIds(bodyHtml) {
+  const page = openPage(bodyHtml, { scripts: ["page/placements.js"] });
+  return Array.from(page.document.body.children, (tile) => page.findTileVideoId(tile));
 }
 
 function relinkTile(page, href) {
@@ -34,6 +40,10 @@ describe("findPlacements", () => {
     assert.deepEqual(findPlacements(readFixture("shorts-tile")).found, []);
   });
 
+  it("finds nothing on a playlist tile", () => {
+    assert.deepEqual(findPlacements(playlistTile).found, []);
+  });
+
   it("finds no video on a tile whose link has no address yet", () => {
     const page = openPage(homeTile, { scripts: ["page/placements.js"] });
     unlinkTile(page);
@@ -45,13 +55,6 @@ describe("findPlacements", () => {
     const { found } = findPlacements(readFixture("ad-tile"));
 
     assert.deepEqual(found.map(({ videoId }) => videoId), [null]);
-  });
-
-  it("finds no video on a tile that links to a mix of Liberty City radio", () => {
-    const page = openPage(homeTile, { scripts: ["page/placements.js"] });
-    relinkTile(page, "/watch?v=Bg9LC73_SDo&list=RDLibertyCity&start_radio=1");
-
-    assert.deepEqual(findOnPage(page).map(({ videoId }) => videoId), [null]);
   });
 
   it("finds no video on a tile whose video id is malformed", () => {
@@ -89,6 +92,13 @@ describe("findPlacements", () => {
     ]);
   });
 
+  it("finds the video of a tile whose link also starts a radio list", () => {
+    const page = openPage(homeTile, { scripts: ["page/placements.js"] });
+    relinkTile(page, "/watch?v=Bg9LC73_SDo&list=RDBg9LC73_SDo&start_radio=1");
+
+    assert.deepEqual(findOnPage(page).map(({ videoId }) => videoId), ["Bg9LC73_SDo"]);
+  });
+
   it("finds the video of a shelf tile whose link carries tracking parameters", () => {
     const { found } = findPlacements(shelfTile);
 
@@ -102,5 +112,19 @@ describe("findPlacements", () => {
     `);
 
     assert.deepEqual(found.map(({ videoId }) => videoId), ["Bg9LC73_SDo", "1a1xzIdZdA8", "nPEbCUHV5HM"]);
+  });
+});
+
+describe("findTileVideoId", () => {
+  it("finds no video on a Shorts tile", () => {
+    assert.deepEqual(findTileVideoIds(readFixture("shorts-tile")), [null]);
+  });
+
+  it("finds no video on a playlist tile, though its link names the playlist's first video", () => {
+    assert.deepEqual(findTileVideoIds(playlistTile), [null]);
+  });
+
+  it("finds each tile's own video on a page with several tiles", () => {
+    assert.deepEqual(findTileVideoIds(homeTile + shelfTile), ["Bg9LC73_SDo", "1a1xzIdZdA8"]);
   });
 });
