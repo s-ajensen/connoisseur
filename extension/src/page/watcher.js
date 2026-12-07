@@ -20,6 +20,7 @@ function watchPage({ document, runtime, schedule, fetch, random }) {
   watcher.observer = new document.defaultView.MutationObserver((changes) => followChanges(watcher, changes));
   watcher.observer.observe(document, WATCHED_CHANGES);
   document.addEventListener("click", (event) => followMenuPress(watcher, event), true);
+  runtime.onMessage.addListener((message) => followWorker(watcher, message));
   requestPass(watcher);
 }
 
@@ -27,6 +28,15 @@ function followChanges(watcher, changes) {
   keepPlacedVideos(watcher, changes);
   dressRecommendButton(watcher);
   showFriendlyMenu(watcher);
+  requestPass(watcher);
+}
+
+function followWorker(watcher, message) {
+  if (!message?.askAgain) return;
+  watcher.knownSlots = new WeakSet();
+  watcher.ownVideos.clear();
+  watcher.answers.clear();
+  watcher.asked.clear();
   requestPass(watcher);
 }
 
@@ -42,10 +52,11 @@ function runPass(watcher) {
   const unasked = new Set();
   for (const placement of findPlacements(watcher.document)) {
     const { videoId } = placement;
-    showRecommenders(placement, watcher.answers.get(videoId) ?? []);
+    showRecommenders(placement, watcher.answers.get(videoId));
     if (needsAsking(watcher, videoId)) unasked.add(videoId);
   }
   showRecommendButton(watcher);
+  showFriendlyMenu(watcher);
   markWatchedVideoSeen(watcher);
   forgetOwnChanges(watcher);
   if (unasked.size > 0) askAbout(watcher, [...unasked]);

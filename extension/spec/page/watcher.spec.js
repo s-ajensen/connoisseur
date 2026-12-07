@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { openPage, readFixture, watcherScripts } from "./helpers/page.js";
 import { createFakeRuntime } from "./helpers/fake-runtime.js";
 import { createManualSchedule } from "./helpers/manual-schedule.js";
+import { wrapInHomePage } from "./helpers/home-page.js";
+import { drawTileMenuLikeYouTube, popupContainer } from "./helpers/tile-menu.js";
+import { drawMenuLikeYouTube, watchPage } from "./helpers/watch-page.js";
 
 const homeTile = readFixture("home-tile");
 const subscriptionsTile = readFixture("subscriptions-tile");
@@ -17,13 +20,36 @@ const packie = { nickname: "Packie McReary", avatarUrl: "https://avatars.example
 
 const recommendations = { Bg9LC73_SDo: [niko, roman], nPEbCUHV5HM: [brucie], Sj_FRA8TM5g: [packie] };
 
-async function startOnPage(bodyHtml) {
-  const page = openPage(bodyHtml, { scripts: watcherScripts });
-  const runtime = createFakeRuntime(recommendations);
+async function startOnPage(bodyHtml, { path, recommended = recommendations, ownVideoIds } = {}) {
+  const page = openPage(bodyHtml, { scripts: watcherScripts, path });
+  const runtime = createFakeRuntime(recommended, { ownVideoIds });
   const schedule = createManualSchedule();
   page.watchPage({ document: page.document, runtime, schedule });
   await schedule.settle();
   return { page, runtime, schedule };
+}
+
+async function startOnWatchPage(ownVideoIds) {
+  const started = await startOnPage(watchPage, { path: "/watch?v=LibertyCity", ownVideoIds });
+  const { menu } = drawMenuLikeYouTube(started.page);
+  await started.schedule.settle();
+  return { ...started, menu };
+}
+
+function tellToAskAgain(runtime) {
+  runtime.deliverFromWorker({ askAgain: true });
+}
+
+function listButtons(menu) {
+  return Array.from(menu.querySelectorAll("button"), (button) => button.getAttribute("aria-label"));
+}
+
+function listMenuRows(list) {
+  return Array.from(list.querySelectorAll(".ytListItemViewModelTitle"), (title) => title.textContent);
+}
+
+function countPickQuestions(runtime) {
+  return runtime.sentMessages.filter((message) => message.pickVideos).length;
 }
 
 function readShownNicknames(page) {
@@ -168,6 +194,65 @@ describe("watchPage", () => {
     assert.deepEqual(readShownNicknames(page), [null, null]);
   });
 
+  it("ignores a message from the worker that does not tell it to ask again", async () => {
+    const { runtime, schedule } = await startOnPage(homeTile);
+
+    runtime.deliverFromWorker({ videoIds: ["Bg9LC73_SDo"] });
+    await schedule.settle();
+
+    assert.deepEqual(readAskedVideoIds(runtime), [["Bg9LC73_SDo"]]);
+  });
+
+  it("asks nothing again once it has stopped", async () => {
+    const { page, runtime, schedule } = await startOnPage(homeTile);
+    runtime.reloadExtension();
+    appendTiles(page, subscriptionsTile);
+    await schedule.settle();
+
+    tellToAskAgain(runtime);
+
+    assert.equal(schedule.countWaiting(), 0);
+  });
+
+  it("keeps its avatars until the new answer arrives, then removes those of a video no friend recommends now", async () => {
+    const { page, runtime, schedule } = await startOnPage(homeTile + subscriptionsTile);
+    runtime.changeAnswers({ recommendations: { nPEbCUHV5HM: [brucie] } });
+
+    tellToAskAgain(runtime);
+    schedule.runWaiting();
+    const shownMeanwhile = readShownNicknames(page);
+    await schedule.settle();
+
+    assert.deepEqual(shownMeanwhile, [["Niko Bellic", "Roman Bellic"], ["Brucie Kibbutz"]]);
+    assert.deepEqual(readShownNicknames(page), [null, ["Brucie Kibbutz"]]);
+  });
+
+  it("keeps the Recommend button until the new answer arrives, then removes it when nobody is logged in", async () => {
+    const { menu, runtime, schedule } = await startOnWatchPage([]);
+    runtime.changeAnswers({ ownVideoIds: null });
+
+    tellToAskAgain(runtime);
+    schedule.runWaiting();
+    const shownMeanwhile = listButtons(menu);
+    await schedule.settle();
+
+    assert.deepEqual(shownMeanwhile, ["Recommend", "Share"]);
+    assert.deepEqual(listButtons(menu), ["Share"]);
+  });
+
+  it("removes the Friendly rows from an open tile menu when the new answer says nobody is logged in", async () => {
+    const { page, runtime, schedule } = await startOnPage(homeTile + popupContainer, { ownVideoIds: [] });
+    page.document.querySelector(".ytLockupMetadataViewModelMenuButton button").click();
+    const list = drawTileMenuLikeYouTube(page);
+    await schedule.settle();
+    runtime.changeAnswers({ ownVideoIds: null });
+
+    tellToAskAgain(runtime);
+    await schedule.settle();
+
+    assert.deepEqual(listMenuRows(list), ["Add to queue", "Share"]);
+  });
+
   it("schedules no further pass because of the avatars it added itself", async () => {
     const page = openPage(homeTile, { scripts: watcherScripts });
     const schedule = createManualSchedule();
@@ -290,5 +375,39 @@ describe("watchPage", () => {
     assert.deepEqual(readPreviewNicknames(page), ["Brucie Kibbutz"]);
   });
 
-  it.todo("applies a login, a sign-out and a changed setting to the open page, without a reload");
+  it("asks about every video again when the worker says to, and shows the friends the new answer names", async () => {
+    const { page, runtime, schedule } = await startOnPage(homeTile + shelfTile, { recommended: { Bg9LC73_SDo: [niko] } });
+    runtime.changeAnswers({ recommendations });
+
+    tellToAskAgain(runtime);
+    await schedule.settle();
+
+    assert.deepEqual(readAskedVideoIds(runtime), [
+      ["Bg9LC73_SDo", "1a1xzIdZdA8"],
+      ["Bg9LC73_SDo", "1a1xzIdZdA8"],
+    ]);
+    assert.deepEqual(readShownNicknames(page), [["Niko Bellic", "Roman Bellic"], null]);
+  });
+
+  it("draws the Recommend button when the new answer says somebody is logged in", async () => {
+    const { menu, runtime, schedule } = await startOnWatchPage(null);
+    runtime.changeAnswers({ ownVideoIds: [] });
+
+    tellToAskAgain(runtime);
+    await schedule.settle();
+
+    assert.deepEqual(listButtons(menu), ["Recommend", "Share"]);
+  });
+
+  it("asks what to place on the home page again, once the new answers about its tiles' videos arrive", async () => {
+    const { runtime, schedule } = await startOnPage(wrapInHomePage(homeTile));
+
+    tellToAskAgain(runtime);
+    schedule.runWaiting();
+    const askedMeanwhile = countPickQuestions(runtime);
+    await schedule.settle();
+
+    assert.equal(askedMeanwhile, 1);
+    assert.equal(countPickQuestions(runtime), 2);
+  });
 });

@@ -9,6 +9,7 @@ import {
   findTiles,
   firstTile,
   giveTilesData,
+  holdVideos,
   next,
   player,
   readTileVideoIds,
@@ -24,6 +25,24 @@ const niko = { nickname: "Niko Bellic", avatarUrl: "https://avatars.example/niko
 
 function listShown(page) {
   return findTiles(page).map((tile) => page.getComputedStyle(tile).visibility === "visible");
+}
+
+function appendTile(page, tile) {
+  page.document.querySelector("ytd-browse").insertAdjacentHTML("beforeend", tile);
+  giveTilesData(page);
+}
+
+async function askAgain(runtime, schedule, pickedVideoIds) {
+  runtime.changeAnswers({ pickedVideoIds });
+  runtime.deliverFromWorker({ askAgain: true });
+  await schedule.settle();
+}
+
+async function startWithPlacedVideo(...tiles) {
+  const started = await startOnHomePage(wrapInHomePage(...tiles), { picked: ["LibertyCity"] });
+  drawLikeYouTube(findTiles(started.page)[0]);
+  await started.schedule.settle();
+  return started;
 }
 
 function readPickQuestions(runtime) {
@@ -75,9 +94,35 @@ describe("fillSlots", () => {
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo"]);
   });
 
-  it("leaves a tile alone when the user can already see it", async () => {
+  it("leaves a tile alone when it is no longer hidden once the picked video is ready", async () => {
     const seenTile = firstTile.replace("<ytd-rich-item-renderer", '<ytd-rich-item-renderer style="visibility: visible"');
     const { page } = await startOnHomePage(wrapInHomePage(seenTile), { picked: ["LibertyCity"] });
+
+    assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo"]);
+  });
+
+  it("names a video that is still loading as placed, and never writes it once it is dropped", async () => {
+    const answers = [{ add: ["LibertyCity"] }, { drop: ["LibertyCity"] }];
+    const { fetch, release } = holdVideos({ next, player });
+    const { page, runtime, schedule } = await startOnHomePage(wrapInHomePage(firstTile, secondTile), {
+      picked: () => answers.shift(),
+      fetch,
+    });
+
+    appendTile(page, thirdTile);
+    await schedule.settle();
+    release();
+    await schedule.settle();
+
+    assert.deepEqual(readPickQuestions(runtime).at(-1).placedVideoIds, ["LibertyCity"]);
+    assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "nPEbCUHV5HM", "RomansCabs1"]);
+    assert.deepEqual(listShown(page), [true, true, true]);
+  });
+
+  it("gives a tile no video in the round that drops its placed video", async () => {
+    const { page, runtime, schedule } = await startWithPlacedVideo(firstTile);
+
+    await askAgain(runtime, schedule, () => ({ add: ["BohanBridge"], drop: ["LibertyCity"] }));
 
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo"]);
   });
@@ -101,11 +146,11 @@ describe("fillSlots", () => {
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "LibertyCity"]);
   });
 
-  it("tells how many tiles the page has, how many it filled and which videos it shows", async () => {
+  it("tells how many tiles the page has, which videos it placed and which videos it shows", async () => {
     const { runtime } = await startOnHomePage(wrapInHomePage(firstTile, secondTile));
 
     assert.deepEqual(readPickQuestions(runtime), [
-      { tiles: 2, filled: 0, shownVideoIds: ["Bg9LC73_SDo", "nPEbCUHV5HM"] },
+      { tiles: 2, placedVideoIds: [], shownVideoIds: ["Bg9LC73_SDo", "nPEbCUHV5HM"] },
     ]);
   });
 
@@ -138,7 +183,7 @@ describe("fillSlots", () => {
     assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "LibertyCity"]);
   });
 
-  it("asks again only when more tiles appear, naming the videos it placed as shown", async () => {
+  it("asks again only when more tiles appear, naming the videos it placed as placed and as shown", async () => {
     const { page, runtime, schedule } = await startOnHomePage(wrapInHomePage(firstTile), { picked: ["LibertyCity"] });
 
     page.document.querySelector("ytd-browse").insertAdjacentHTML("beforeend", "<span></span>");
@@ -149,7 +194,7 @@ describe("fillSlots", () => {
     await schedule.settle();
     assert.deepEqual(readPickQuestions(runtime).at(-1), {
       tiles: 2,
-      filled: 1,
+      placedVideoIds: ["LibertyCity"],
       shownVideoIds: ["Bg9LC73_SDo", "nPEbCUHV5HM", "LibertyCity"],
     });
   });
@@ -157,14 +202,44 @@ describe("fillSlots", () => {
   it("fills only the tiles that are new, leaving earlier tiles as they are", async () => {
     const picks = [["LibertyCity"], ["BohanBridge"]];
     const { page, schedule } = await startOnHomePage(wrapInHomePage(firstTile, secondTile), {
-      picked: () => picks.shift() ?? [],
+      picked: () => ({ add: picks.shift() }),
     });
 
-    page.document.querySelector("ytd-browse").insertAdjacentHTML("beforeend", thirdTile);
-    giveTilesData(page);
+    appendTile(page, thirdTile);
     await schedule.settle();
 
     assert.deepEqual(readTileVideoIds(page), ["LibertyCity", "nPEbCUHV5HM", "BohanBridge"]);
+  });
+
+  it("hides a tile the user can see to give it a video, when it is told to look at every tile again", async () => {
+    const { page, runtime, schedule } = await startOnHomePage(wrapInHomePage(firstTile, secondTile));
+
+    await askAgain(runtime, schedule, ["LibertyCity"]);
+
+    assert.deepEqual(readTileVideoIds(page), ["LibertyCity", "nPEbCUHV5HM"]);
+    assert.deepEqual(listShown(page), [false, true]);
+  });
+
+  it("keeps a placed video in its tile, in view, and fills another tile when it looks at every tile again", async () => {
+    const { page, runtime, schedule } = await startWithPlacedVideo(firstTile, secondTile);
+
+    await askAgain(runtime, schedule, ["BohanBridge"]);
+
+    assert.deepEqual(readTileVideoIds(page), ["LibertyCity", "BohanBridge"]);
+    assert.deepEqual(listShown(page), [true, false]);
+  });
+
+  it("gives a tile YouTube's video back, and shows the tile, when its placed video is dropped", async () => {
+    const answers = [{ add: ["LibertyCity"] }, { drop: ["LibertyCity"] }];
+    const { page, schedule } = await startOnHomePage(wrapInHomePage(firstTile, secondTile), {
+      picked: () => answers.shift(),
+    });
+
+    appendTile(page, thirdTile);
+    await schedule.settle();
+
+    assert.deepEqual(readTileVideoIds(page), ["Bg9LC73_SDo", "nPEbCUHV5HM", "RomansCabs1"]);
+    assert.deepEqual(listShown(page), [true, true, true]);
   });
 
   it("puts a placed video back at once when YouTube resets its tile", async () => {

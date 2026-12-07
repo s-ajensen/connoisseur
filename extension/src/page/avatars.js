@@ -1,12 +1,12 @@
 const MOST_AVATARS_SHOWN = 3;
 const RECOMMENDERS_TAG = "connoisseur-recommenders";
-const shownVideoIds = new WeakMap();
+const drawnRecommenders = new WeakMap();
 
 function showRecommenders({ place, element, videoId }, friends) {
   const shown = findShownRecommenders(element);
-  if (isShowingVideo(shown, videoId)) return;
+  if (isShowing(shown, videoId, friends)) return;
   shown?.remove();
-  if (friends.length > 0) element.append(createRecommenders(element.ownerDocument, place, videoId, friends));
+  if (friends?.length > 0) element.append(createRecommenders(element.ownerDocument, place, videoId, friends));
 }
 
 function removeRecommenders(root) {
@@ -17,15 +17,17 @@ function findShownRecommenders(element) {
   return element.querySelector(`:scope > ${RECOMMENDERS_TAG}`);
 }
 
-function isShowingVideo(shown, videoId) {
-  return shown !== null && shownVideoIds.get(shown) === videoId;
+function isShowing(shown, videoId, friends) {
+  const drawn = drawnRecommenders.get(shown);
+  if (drawn?.videoId !== videoId) return false;
+  return friends === undefined || drawn.friends === JSON.stringify(friends);
 }
 
 function createRecommenders(document, place, videoId, friends) {
   const recommenders = document.createElement(RECOMMENDERS_TAG);
   recommenders.setAttribute("place", place);
   recommenders.append(createRow(document, friends));
-  shownVideoIds.set(recommenders, videoId);
+  drawnRecommenders.set(recommenders, { videoId, friends: JSON.stringify(friends) });
   return recommenders;
 }
 

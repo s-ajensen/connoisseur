@@ -46,6 +46,16 @@ export function describeVideos(answers) {
   };
 }
 
+export function holdVideos(answers) {
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  const fetch = async (address) => {
+    await released;
+    return describeVideos(answers)(address);
+  };
+  return { fetch, release };
+}
+
 export function wrapInHomePage(...tiles) {
   return `${clientVersion}<ytd-browse page-subtype="home">${tiles.join("")}</ytd-browse>`;
 }
@@ -63,13 +73,20 @@ export function giveTilesData(page) {
 
 export async function startOnHomePage(
   bodyHtml,
-  { picked = [], recommendations = {}, videos = { next, player }, random = () => 0, ...ownVideos } = {},
+  {
+    picked = [],
+    recommendations = {},
+    videos = { next, player },
+    fetch = describeVideos(videos),
+    random = () => 0,
+    ...ownVideos
+  } = {},
 ) {
   const page = openPage(bodyHtml, { scripts: watcherScripts, stylesheets: watcherStylesheets });
   giveTilesData(page);
   const runtime = createFakeRuntime(recommendations, { pickedVideoIds: picked, ...ownVideos });
   const schedule = createManualSchedule();
-  page.watchPage({ document: page.document, runtime, schedule, fetch: describeVideos(videos), random });
+  page.watchPage({ document: page.document, runtime, schedule, fetch, random });
   await schedule.settle();
   return { page, runtime, schedule };
 }

@@ -5,15 +5,19 @@ const STOPPED_ATTRIBUTE = "connoisseur-stopped";
 
 async function fillSlots(watcher) {
   const slots = findSlots(watcher.document);
-  const newSlots = slots.filter((slot) => !watcher.knownSlots.has(slot.element));
-  if (newSlots.length === 0 || !knowsRecommenders(watcher, newSlots)) return;
-  newSlots.forEach((slot) => watcher.knownSlots.add(slot.element));
-  const open = newSlots.filter((slot) => isOpen(watcher, slot));
-  for (const videoId of await pickVideos(watcher, slots)) {
+  const unknownSlots = slots.filter((slot) => !watcher.knownSlots.has(slot.element));
+  if (unknownSlots.length === 0 || !knowsRecommenders(watcher, unknownSlots)) return;
+  unknownSlots.forEach((slot) => watcher.knownSlots.add(slot.element));
+  const open = unknownSlots.filter((slot) => isOpen(watcher, slot));
+  const { add, drop } = await pickVideos(watcher, slots);
+  for (const { element } of slots) {
+    if (drop.includes(watcher.placed.get(element)?.videoId)) removePlacedVideo(watcher, element);
+  }
+  for (const videoId of add) {
     if (open.length === 0) break;
     fillSlot(watcher, takeAtRandom(watcher, open), videoId);
   }
-  newSlots.filter((slot) => !watcher.placed.has(slot.element)).forEach((slot) => showTile(slot.element));
+  unknownSlots.filter((slot) => !watcher.placed.has(slot.element)).forEach((slot) => showTile(slot.element));
 }
 
 function findSlots(document) {
@@ -33,7 +37,7 @@ function knowsRecommenders(watcher, slots) {
 }
 
 function isOpen(watcher, slot) {
-  return !(watcher.answers.get(slot.videoId)?.length > 0);
+  return !watcher.placed.has(slot.element) && !(watcher.answers.get(slot.videoId)?.length > 0);
 }
 
 async function pickVideos(watcher, slots) {
@@ -41,10 +45,14 @@ async function pickVideos(watcher, slots) {
   const shownVideoIds = new Set([...slots, ...placed].map(({ videoId }) => videoId));
   try {
     return await watcher.runtime.sendMessage({
-      pickVideos: { tiles: slots.length, filled: placed.length, shownVideoIds: [...shownVideoIds] },
+      pickVideos: {
+        tiles: slots.length,
+        placedVideoIds: placed.map(({ videoId }) => videoId),
+        shownVideoIds: [...shownVideoIds],
+      },
     });
   } catch {
-    return [];
+    return { add: [], drop: [] };
   }
 }
 
@@ -55,8 +63,11 @@ function takeAtRandom(watcher, slots) {
 async function fillSlot(watcher, { element }, videoId) {
   const template = readElementData(element);
   if (!template) return;
-  watcher.placed.set(element, { videoId });
+  hideTile(element);
+  const loading = { videoId };
+  watcher.placed.set(element, loading);
   const video = await fetchVideoDetails(watcher.document, watcher.fetch, videoId);
+  if (watcher.placed.get(element) !== loading) return;
   const data = video && isHidden(element) && tryToBuildTileData(template, video);
   if (data) {
     watcher.placed.set(element, { videoId, data, original: template });
@@ -91,9 +102,14 @@ function keepPlacedVideos(watcher, changes) {
 
 function removePlacedVideo(watcher, element) {
   const placed = watcher.placed.get(element);
-  if (!placed?.data) return;
+  if (!placed) return;
   watcher.placed.delete(element);
-  writeElementData(element, placed.original);
+  if (placed.data) writeElementData(element, placed.original);
+  showTile(element);
+}
+
+function hideTile(element) {
+  element.removeAttribute(SETTLED_ATTRIBUTE);
 }
 
 function showTile(element) {

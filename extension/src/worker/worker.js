@@ -1,4 +1,5 @@
 import * as server from "../server.js";
+import { createChangeNotifier } from "./change-notifier.js";
 import { createLoader } from "./loader.js";
 import { createOwnVideosListener } from "./own-videos-listener.js";
 import { createPicksListener } from "./picks-listener.js";
@@ -16,3 +17,4 @@ chrome.runtime.onMessage.addListener(
 );
 chrome.runtime.onMessage.addListener(createOwnVideosListener({ storage, server, loadRecommendations }));
 chrome.runtime.onMessage.addListener(createVideoStatusListener({ storage, server, loadRecommendations }));
+chrome.storage.onChanged.addListener(createChangeNotifier({ tabs: chrome.tabs }));

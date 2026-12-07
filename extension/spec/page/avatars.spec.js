@@ -99,6 +99,24 @@ describe("showRecommenders", () => {
     assert.equal(findShown(thumbnail), null);
   });
 
+  it("removes the avatars of another video at once, before the friends for the tile's video are known", () => {
+    const { page, thumbnail } = openTile();
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [niko]);
+
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "nPEbCUHV5HM" }, undefined);
+
+    assert.equal(findShown(thumbnail), null);
+  });
+
+  it("removes the avatars when no friend recommends the tile's video any more", () => {
+    const { page, thumbnail } = openTile();
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [niko]);
+
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, []);
+
+    assert.equal(findShown(thumbnail), null);
+  });
+
   it("shows a nickname that looks like markup as plain text", () => {
     const { page, thumbnail } = openTile();
     const prankster = { nickname: '<img src="x" onerror="alert(1)">', avatarUrl: "https://avatars.example/x.jpg" };
@@ -157,6 +175,25 @@ describe("showRecommenders", () => {
     page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [niko]);
 
     assert.equal(findShown(thumbnail), shown);
+  });
+
+  it("keeps the same avatars while the friends for the same video are not known", () => {
+    const { page, thumbnail } = openTile();
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [niko]);
+    const shown = findShown(thumbnail);
+
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, undefined);
+
+    assert.equal(findShown(thumbnail), shown);
+  });
+
+  it("replaces the avatars when the friends who recommended the same video change", () => {
+    const { page, thumbnail } = openTile();
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [niko, roman]);
+
+    page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Bg9LC73_SDo" }, [roman]);
+
+    assert.deepEqual(readShown(thumbnail), { friends: [roman], more: [] });
   });
 
   it("replaces the avatars when the tile changes to another recommended video", () => {
