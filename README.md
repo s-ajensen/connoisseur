@@ -25,7 +25,9 @@ The settings are in the extension's popup: how much to replace, which corner the
 
 ## Privacy
 
-The extension
+The extension:
+
+
 - Only requests read access to your Friendly data 
 - Only keeps record of your viewing of a video you have been recommended, not others (this is so the extension doesn't spam you with recommendations you've already watched).
 - Is not linked to your Google/YT account
