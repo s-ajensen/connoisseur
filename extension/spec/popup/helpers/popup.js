@@ -86,6 +86,10 @@ function findMatch(document, nickname) {
   return [...matches].find((match) => match.textContent === nickname);
 }
 
+export function readAvatarAlign(document) {
+  return document.querySelector("[name=avatar-align]:checked")?.value ?? null;
+}
+
 export function readMatches(document) {
   const matches = document.getElementById("friend-matches");
   if (matches.hidden) return [];

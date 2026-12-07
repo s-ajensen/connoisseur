@@ -39,7 +39,7 @@ describe("the recommend button", () => {
     const { menu, runtime } = await watch({ path: "/" });
 
     assert.deepEqual(listButtons(menu), ["likes", "Share"]);
-    assert.deepEqual(runtime.sentMessages, []);
+    assert.deepEqual(runtime.sentMessages.filter((message) => message.whichRecommended), []);
   });
 
   it("is not drawn when nobody is logged in", async () => {

@@ -1,4 +1,5 @@
 import * as server from "../server.js";
+import { createAvatarAlignListener } from "./avatar-align-listener.js";
 import { createChangeNotifier } from "./change-notifier.js";
 import { createLoader } from "./loader.js";
 import { createOwnVideosListener } from "./own-videos-listener.js";
@@ -17,4 +18,5 @@ chrome.runtime.onMessage.addListener(
 );
 chrome.runtime.onMessage.addListener(createOwnVideosListener({ storage, server, loadRecommendations }));
 chrome.runtime.onMessage.addListener(createVideoStatusListener({ storage, server, loadRecommendations }));
+chrome.runtime.onMessage.addListener(createAvatarAlignListener({ loadSettings }));
 chrome.storage.onChanged.addListener(createChangeNotifier({ tabs: chrome.tabs }));

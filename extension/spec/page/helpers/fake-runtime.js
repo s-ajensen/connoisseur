@@ -1,7 +1,10 @@
 import { createRecommendersListener } from "../../../src/worker/recommenders-listener.js";
 
-export function createFakeRuntime(recommendations = {}, { pickedVideoIds = [], ownVideoIds = null, acceptChanges = true } = {}) {
-  const answers = { recommendations, pickedVideoIds, ownVideoIds };
+export function createFakeRuntime(
+  recommendations = {},
+  { pickedVideoIds = [], ownVideoIds = null, acceptChanges = true, avatarAlign = "left" } = {},
+) {
+  const answers = { recommendations, pickedVideoIds, ownVideoIds, avatarAlign };
   const listener = createRecommendersListener(async () => answers.recommendations);
   const unanswered = new Set();
   const pageListeners = [];
@@ -17,6 +20,7 @@ export function createFakeRuntime(recommendations = {}, { pickedVideoIds = [], o
       if (sent.pickVideos) return Promise.resolve(choosePicks(answers.pickedVideoIds, sent.pickVideos));
       if (sent.whichRecommended) return Promise.resolve(chooseOwn(answers.ownVideoIds, sent.whichRecommended));
       if (sent.recommend || sent.unrecommend || sent.markVideo) return Promise.resolve(acceptChanges);
+      if (sent.whichAvatarAlign) return Promise.resolve(answers.avatarAlign);
       return new Promise((resolve, reject) => {
         unanswered.add(reject);
         listener(sent, { id: this.id }, (response) => {

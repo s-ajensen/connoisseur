@@ -25,7 +25,7 @@ const nothing = { friends: [], recommendations: [], ownVideoIds: [] };
 
 const quarterSettings = { replacementRatio: 0.25, mutedFriends: [] };
 const halfSettings = { replacementRatio: 0.5, mutedFriends: [roman.id] };
-const noSettings = { replacementRatio: 0, mutedFriends: [] };
+const noSettings = { replacementRatio: 0, mutedFriends: [], avatarAlign: "left" };
 
 const fromServer = {
   recommendations: { status: 200, listing: jacobsListing },

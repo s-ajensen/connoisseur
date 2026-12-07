@@ -37,14 +37,31 @@ function findShown(thumbnail) {
   return thumbnail.querySelector("connoisseur-recommenders");
 }
 
-function drawBesidePartsNamedLikeAvatars(stylesheets) {
-  const page = openPage(homeTile + playingPreview + partsNamedLikeAvatars, { scripts: AVATAR_SCRIPTS, stylesheets });
+function drawOnTileAndPreview(stylesheets) {
+  const page = openPage(homeTile + playingPreview, { scripts: AVATAR_SCRIPTS, stylesheets });
   const thumbnail = page.document.querySelector("yt-thumbnail-view-model");
   const link = page.document.querySelector("a.ytdVideoPreviewMediaContainerLink");
   page.showRecommenders({ place: "tile", element: thumbnail, videoId: "Sj_FRA8TM5g" }, [niko, roman, jacob, brucie]);
   page.showRecommenders({ place: "preview", element: link, videoId: "Sj_FRA8TM5g" }, [niko, roman, jacob, brucie]);
-  [thumbnail, link].forEach((element) => element.insertAdjacentHTML("beforeend", partsNamedLikeAvatars));
+  return { page, thumbnail, link };
+}
+
+function drawBesidePartsNamedLikeAvatars(stylesheets) {
+  const { page, thumbnail, link } = drawOnTileAndPreview(stylesheets);
+  markAvatarAlign(page, "right");
+  const parents = [page.document.body, thumbnail, link];
+  parents.forEach((element) => element.insertAdjacentHTML("beforeend", partsNamedLikeAvatars));
   return page;
+}
+
+function markAvatarAlign(page, avatarAlign) {
+  page.document.documentElement.setAttribute("connoisseur-avatar-align", avatarAlign);
+}
+
+function readSides(page, element) {
+  const shown = findShown(element);
+  const [row, label] = [".row", ".label"].map((part) => page.getComputedStyle(shown.querySelector(part)));
+  return { row: { left: row.left, right: row.right }, label: { left: label.left, right: label.right } };
 }
 
 function readStylesOutsideAvatars(page) {
@@ -278,7 +295,37 @@ describe("showRecommenders", () => {
     assert.deepEqual(clicks, [avatar]);
   });
 
-  it.todo("shows the avatars in the left or right corner, as the user's setting says");
+  it("puts a tile's avatars in the left corner while the page is not marked, and when it is marked left", () => {
+    const { page, thumbnail } = drawOnTileAndPreview(AVATAR_STYLESHEETS);
+    const left = { row: { left: "8px", right: "auto" }, label: { left: "0px", right: "auto" } };
+    assert.deepEqual(readSides(page, thumbnail), left);
+
+    markAvatarAlign(page, "left");
+
+    assert.deepEqual(readSides(page, thumbnail), left);
+  });
+
+  it("puts a tile's avatars in the right corner, each name at its avatar's right edge, on a page marked right", () => {
+    const { page, thumbnail } = drawOnTileAndPreview(AVATAR_STYLESHEETS);
+
+    markAvatarAlign(page, "right");
+
+    assert.deepEqual(readSides(page, thumbnail), {
+      row: { left: "auto", right: "8px" },
+      label: { left: "auto", right: "0px" },
+    });
+  });
+
+  it("keeps the preview's avatars in the left corner on a page marked right", () => {
+    const { page, link } = drawOnTileAndPreview(AVATAR_STYLESHEETS);
+
+    markAvatarAlign(page, "right");
+
+    assert.deepEqual(readSides(page, link), {
+      row: { left: "8px", right: "auto" },
+      label: { left: "0px", right: "auto" },
+    });
+  });
 });
 
 describe("removeRecommenders", () => {

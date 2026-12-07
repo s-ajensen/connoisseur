@@ -20,9 +20,9 @@ const packie = { nickname: "Packie McReary", avatarUrl: "https://avatars.example
 
 const recommendations = { Bg9LC73_SDo: [niko, roman], nPEbCUHV5HM: [brucie], Sj_FRA8TM5g: [packie] };
 
-async function startOnPage(bodyHtml, { path, recommended = recommendations, ownVideoIds } = {}) {
+async function startOnPage(bodyHtml, { path, recommended = recommendations, ownVideoIds, avatarAlign } = {}) {
   const page = openPage(bodyHtml, { scripts: watcherScripts, path });
-  const runtime = createFakeRuntime(recommended, { ownVideoIds });
+  const runtime = createFakeRuntime(recommended, { ownVideoIds, avatarAlign });
   const schedule = createManualSchedule();
   page.watchPage({ document: page.document, runtime, schedule });
   await schedule.settle();
@@ -46,6 +46,14 @@ function listButtons(menu) {
 
 function listMenuRows(list) {
   return Array.from(list.querySelectorAll(".ytListItemViewModelTitle"), (title) => title.textContent);
+}
+
+function countAvatarAlignQuestions(runtime) {
+  return runtime.sentMessages.filter((message) => message.whichAvatarAlign).length;
+}
+
+function readAvatarAlign(page) {
+  return page.document.documentElement.getAttribute("connoisseur-avatar-align");
 }
 
 function countPickQuestions(runtime) {
@@ -214,6 +222,28 @@ describe("watchPage", () => {
     assert.equal(schedule.countWaiting(), 0);
   });
 
+  it("stops when the extension is gone by the time it asks for the side of the avatars", async () => {
+    const { page, runtime } = await startOnPage(homeTile);
+    runtime.reloadExtension();
+
+    tellToAskAgain(runtime);
+    await finishMicrotasks();
+
+    assert.deepEqual(readShownNicknames(page), [null]);
+  });
+
+  it("keeps the page's mark and keeps watching when it gets no answer about the side of the avatars", async () => {
+    const { page, runtime, schedule } = await startOnPage(homeTile, { avatarAlign: "right" });
+    runtime.changeAnswers({ avatarAlign: Promise.reject(new Error("Could not establish connection.")) });
+
+    tellToAskAgain(runtime);
+    appendTiles(page, subscriptionsTile);
+    await schedule.settle();
+
+    assert.equal(readAvatarAlign(page), "right");
+    assert.deepEqual(readShownNicknames(page), [["Niko Bellic", "Roman Bellic"], ["Brucie Kibbutz"]]);
+  });
+
   it("keeps its avatars until the new answer arrives, then removes those of a video no friend recommends now", async () => {
     const { page, runtime, schedule } = await startOnPage(homeTile + subscriptionsTile);
     runtime.changeAnswers({ recommendations: { nPEbCUHV5HM: [brucie] } });
@@ -375,6 +405,20 @@ describe("watchPage", () => {
     assert.deepEqual(readPreviewNicknames(page), ["Brucie Kibbutz"]);
   });
 
+  it("asks once for the side of the avatars, and marks the page with the answer when it arrives", async () => {
+    const page = openPage(homeTile, { scripts: watcherScripts });
+    const runtime = createFakeRuntime(recommendations, { avatarAlign: "right" });
+    const schedule = createManualSchedule();
+
+    page.watchPage({ document: page.document, runtime, schedule });
+    const markedMeanwhile = readAvatarAlign(page);
+    await schedule.settle();
+
+    assert.equal(markedMeanwhile, null);
+    assert.equal(readAvatarAlign(page), "right");
+    assert.equal(countAvatarAlignQuestions(runtime), 1);
+  });
+
   it("asks about every video again when the worker says to, and shows the friends the new answer names", async () => {
     const { page, runtime, schedule } = await startOnPage(homeTile + shelfTile, { recommended: { Bg9LC73_SDo: [niko] } });
     runtime.changeAnswers({ recommendations });
@@ -387,6 +431,17 @@ describe("watchPage", () => {
       ["Bg9LC73_SDo", "1a1xzIdZdA8"],
     ]);
     assert.deepEqual(readShownNicknames(page), [["Niko Bellic", "Roman Bellic"], null]);
+  });
+
+  it("asks for the side again when the worker says to, and marks the page with the new answer", async () => {
+    const { page, runtime, schedule } = await startOnPage(homeTile, { avatarAlign: "right" });
+    runtime.changeAnswers({ avatarAlign: "left" });
+
+    tellToAskAgain(runtime);
+    await schedule.settle();
+
+    assert.equal(readAvatarAlign(page), "left");
+    assert.equal(countAvatarAlignQuestions(runtime), 2);
   });
 
   it("draws the Recommend button when the new answer says somebody is logged in", async () => {

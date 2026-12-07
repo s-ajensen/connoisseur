@@ -4,6 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { extensionDirectory } from "../helpers/extension.js";
 import { createFakeStorage } from "../helpers/fake-storage.js";
 import {
+  click,
   createFakeServer,
   focus,
   focusMatch,
@@ -11,6 +12,7 @@ import {
   moveSlider,
   openPopupDocument,
   pickMatch,
+  readAvatarAlign,
   readMatches,
   readMessage,
   readMutedFriends,
@@ -28,10 +30,10 @@ const brucie = { id: 3051, nickname: "Brucie Kibbutz", avatarUrl: null };
 const packie = { id: 4410, nickname: "Packie McReary", avatarUrl: "https://avatars.example/packie.jpg" };
 const friends = [jacob, roman, brucie, packie];
 const session = { secret: "niko-secret", user: niko };
-const settings = { replacementRatio: 0.6, mutedFriends: [17] };
+const settings = { replacementRatio: 0.6, mutedFriends: [17], avatarAlign: "right" };
 
 function answerSettings(mutedFriends) {
-  return { status: 200, settings: { replacementRatio: 0.6, mutedFriends } };
+  return { status: 200, settings: { ...settings, mutedFriends } };
 }
 
 function createSettings(given = {}) {
@@ -51,8 +53,10 @@ async function loadSettings(given = {}) {
   return view;
 }
 
+const CONTROLS = ["replacement-ratio", "avatar-align", "friend-search"];
+
 function listDisabledControls(document) {
-  return ["replacement-ratio", "friend-search"].filter((id) => document.getElementById(id).disabled);
+  return CONTROLS.filter((id) => document.getElementById(id).disabled);
 }
 
 describe("the settings view", () => {
@@ -69,12 +73,12 @@ describe("the settings view", () => {
     }
   });
 
-  it("keeps the slider and the search field disabled and says so when it cannot load", async () => {
+  it("keeps its controls disabled and says so when it cannot load", async () => {
     const failures = [{ readSettings: { status: 502, settings: null } }, { listFriends: { status: 0, friends: null } }];
     for (const failure of failures) {
       const { document, storage } = await loadSettings(failure);
 
-      assert.deepEqual(listDisabledControls(document), ["replacement-ratio", "friend-search"]);
+      assert.deepEqual(listDisabledControls(document), CONTROLS);
       assert.equal(readMessage(document), "Could not load your settings.");
       assert.deepEqual(storage.stored, { session });
     }
@@ -113,6 +117,14 @@ describe("the settings view", () => {
     assert.deepEqual(storage.stored.settings, settings);
   });
 
+  it("puts the side back to the stored one when it cannot save", async () => {
+    const { document } = await loadSettings({ saveSettings: { status: 502 } });
+
+    await click(document, "avatar-align-left");
+
+    assert.equal(readAvatarAlign(document), "right");
+  });
+
   it("empties both lists and disables its controls at once on every load, asking for both together", async () => {
     const { document, server, answers, load } = await loadSettings();
     await focus(document, "friend-search");
@@ -122,7 +134,7 @@ describe("the settings view", () => {
     assert.equal(document.getElementById("friend-matches").children.length, 0);
     assert.equal(document.getElementById("friend-matches").hidden, true);
     assert.deepEqual(readMutedFriends(document), []);
-    assert.deepEqual(listDisabledControls(document), ["replacement-ratio", "friend-search"]);
+    assert.deepEqual(listDisabledControls(document), CONTROLS);
 
     await wait(0);
     assert.deepEqual(server.calls.slice(2), [
@@ -131,11 +143,12 @@ describe("the settings view", () => {
     ]);
   });
 
-  it("shows the ratio from the user's settings, stores the settings and enables the controls", async () => {
+  it("shows the user's ratio and side, stores the settings and enables the controls", async () => {
     const { document, storage } = await loadSettings();
 
     assert.equal(document.getElementById("replacement-ratio").value, "60");
     assert.equal(document.getElementById("replacement-ratio-shown").textContent, "60%");
+    assert.equal(readAvatarAlign(document), "right");
     assert.deepEqual(listDisabledControls(document), []);
     assert.deepEqual(storage.stored, { session, settings });
   });
@@ -209,7 +222,7 @@ describe("the settings view", () => {
     await pickMatch(document, "Roman Bellic");
 
     assert.deepEqual(server.calls.at(-1), ["saveSettings", "niko-secret", { mutedFriends: [52, 17, 2184] }]);
-    assert.deepEqual(storage.stored.settings, { replacementRatio: 0.6, mutedFriends: [52, 17, 2184] });
+    assert.deepEqual(storage.stored.settings, { ...settings, mutedFriends: [52, 17, 2184] });
     assert.deepEqual(readMutedFriends(document).map((friend) => friend.nickname), ["Little Jacob", "Roman Bellic"]);
     assert.equal(document.getElementById("friend-search").value, "");
     assert.deepEqual(readMatches(document), []);
@@ -238,7 +251,7 @@ describe("the settings view", () => {
     await unmute(document, "Little Jacob");
 
     assert.deepEqual(server.calls.at(-1), ["saveSettings", "niko-secret", { mutedFriends: [52, 2184] }]);
-    assert.deepEqual(storage.stored.settings, { replacementRatio: 0.6, mutedFriends: [52, 2184] });
+    assert.deepEqual(storage.stored.settings, { ...settings, mutedFriends: [52, 2184] });
     assert.deepEqual(readMutedFriends(document).map((friend) => friend.nickname), ["Roman Bellic"]);
   });
 
@@ -259,7 +272,16 @@ describe("the settings view", () => {
     await releaseSlider(document);
 
     assert.deepEqual(server.calls.at(-1), ["saveSettings", "niko-secret", { replacementRatio: 0.4 }]);
-    assert.deepEqual(storage.stored.settings, { replacementRatio: 0.4, mutedFriends: [17] });
+    assert.deepEqual(storage.stored.settings, { ...settings, replacementRatio: 0.4 });
+  });
+
+  it("saves the side on the server and in the stored settings when the other side is picked", async () => {
+    const { document, storage, server } = await loadSettings({ saveSettings: { status: 204 } });
+
+    await click(document, "avatar-align-left");
+
+    assert.deepEqual(server.calls.at(-1), ["saveSettings", "niko-secret", { avatarAlign: "left" }]);
+    assert.deepEqual(storage.stored.settings, { ...settings, avatarAlign: "left" });
   });
 
   it("stops saying it could not save once a later release is saved", async () => {

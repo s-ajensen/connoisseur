@@ -5,9 +5,11 @@ export function createSettingsView(popup) {
   const { document } = view;
   const settings = document.getElementById("settings");
   const slider = document.getElementById("replacement-ratio");
+  const sides = document.getElementById("avatar-align");
   const search = document.getElementById("friend-search");
   slider.addEventListener("input", () => showPercent(document));
   slider.addEventListener("change", () => saveRatio(view));
+  sides.addEventListener("change", (event) => saveAvatarAlign(view, event));
   search.addEventListener("focus", () => showMatches(view));
   search.addEventListener("input", () => showMatches(view));
   settings.addEventListener("focusout", (event) => hideMatchesWhenFocusLeaves(document, event));
@@ -33,6 +35,10 @@ async function loadSettings(view) {
 function saveRatio(view) {
   const replacementRatio = Number(view.document.getElementById("replacement-ratio").value) / 100;
   return saveChanges(view, () => ({ replacementRatio }));
+}
+
+function saveAvatarAlign(view, { target }) {
+  return saveChanges(view, () => ({ avatarAlign: target.value }));
 }
 
 async function showMatches(view) {
@@ -73,11 +79,13 @@ async function saveChanges(view, buildChanges) {
 
 function disableControls(document, disabled) {
   document.getElementById("replacement-ratio").disabled = disabled;
+  document.getElementById("avatar-align").disabled = disabled;
   document.getElementById("friend-search").disabled = disabled;
 }
 
 function drawSettings(view, settings) {
   showRatio(view.document, settings.replacementRatio);
+  showAvatarAlign(view.document, settings.avatarAlign);
   drawMatches(view, settings);
   drawMutedFriends(view, settings);
 }
@@ -90,6 +98,11 @@ function showRatio(document, replacementRatio) {
 function showPercent(document) {
   const percent = document.getElementById("replacement-ratio").value;
   document.getElementById("replacement-ratio-shown").textContent = `${percent}%`;
+}
+
+function showAvatarAlign(document, avatarAlign) {
+  const options = document.getElementById("avatar-align").elements;
+  for (const option of options) option.checked = option.value === avatarAlign;
 }
 
 function drawMatches(view, settings) {

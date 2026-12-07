@@ -94,7 +94,8 @@ button.quiet {
   overflow-wrap: anywhere;
 }
 
-#profile {
+#profile,
+#settings {
   gap: 20px;
 }
 
@@ -140,10 +141,20 @@ button.quiet {
   font-weight: 500;
 }
 
-#settings label {
+#settings section {
+  gap: 8px;
+}
+
+#settings header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+#settings h2 {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 #replacement-ratio {
@@ -151,13 +162,49 @@ button.quiet {
   accent-color: #ff0033;
 }
 
-#settings h2 {
-  margin-top: 8px;
+#avatar-align {
+  position: relative;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-#settings div {
+#avatar-align:has(:focus-visible) {
+  outline: 2px solid;
+  outline-offset: 2px;
+}
+
+#avatar-align input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#avatar-align label {
+  box-sizing: border-box;
+  min-width: 64px;
+  padding: 4px 12px;
+  text-align: center;
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+#avatar-align input:checked + label {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: 500;
+  opacity: 1;
+}
+
+#avatar-align input:disabled + label {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#friend-lists {
   display: grid;
-  margin-top: -4px;
 }
 
 ul {

@@ -21,6 +21,7 @@ function watchPage({ document, runtime, schedule, fetch, random }) {
   watcher.observer.observe(document, WATCHED_CHANGES);
   document.addEventListener("click", (event) => followMenuPress(watcher, event), true);
   runtime.onMessage.addListener((message) => followWorker(watcher, message));
+  askWhichAvatarAlign(watcher);
   requestPass(watcher);
 }
 
@@ -37,7 +38,17 @@ function followWorker(watcher, message) {
   watcher.ownVideos.clear();
   watcher.answers.clear();
   watcher.asked.clear();
+  askWhichAvatarAlign(watcher);
   requestPass(watcher);
+}
+
+async function askWhichAvatarAlign(watcher) {
+  try {
+    const avatarAlign = await watcher.runtime.sendMessage({ whichAvatarAlign: true });
+    watcher.document.documentElement.setAttribute("connoisseur-avatar-align", avatarAlign);
+  } catch {
+    if (isExtensionGone(watcher.runtime)) stopWatching(watcher);
+  }
 }
 
 function requestPass(watcher) {

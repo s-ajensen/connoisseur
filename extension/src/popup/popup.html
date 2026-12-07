@@ -60,23 +60,52 @@
         </div>
       </div>
       <div id="settings">
-        <label for="replacement-ratio">
-          <span>Friends' videos on your home page</span>
-          <output id="replacement-ratio-shown" for="replacement-ratio"></output>
-        </label>
-        <input id="replacement-ratio" type="range" min="0" max="100" step="5" />
-        <h2>Muted friends</h2>
-        <input
-          id="friend-search"
-          type="search"
-          placeholder="Search friends"
-          aria-label="Search friends"
-          autocomplete="off"
-        />
-        <div>
-          <ul id="friend-matches" hidden></ul>
-          <ul id="muted-friends"></ul>
-        </div>
+        <section>
+          <header>
+            <h2
+              id="replacement-ratio-title"
+              title="The share of YouTube's recommendations replaced by your friends' videos."
+            >
+              From friends
+            </h2>
+            <output id="replacement-ratio-shown" for="replacement-ratio"></output>
+          </header>
+          <input
+            id="replacement-ratio"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            aria-labelledby="replacement-ratio-title"
+          />
+        </section>
+        <section>
+          <header>
+            <h2 id="avatar-align-title" title="The corner of a thumbnail where your friends' avatars sit.">Avatars</h2>
+            <fieldset id="avatar-align" aria-labelledby="avatar-align-title">
+              <input id="avatar-align-left" type="radio" name="avatar-align" value="left" />
+              <label for="avatar-align-left">Left</label>
+              <input id="avatar-align-right" type="radio" name="avatar-align" value="right" />
+              <label for="avatar-align-right">Right</label>
+            </fieldset>
+          </header>
+        </section>
+        <section>
+          <header>
+            <h2 title="Friends whose recommendations you do not see.">Muted</h2>
+          </header>
+          <input
+            id="friend-search"
+            type="search"
+            placeholder="Search friends"
+            aria-label="Search friends"
+            autocomplete="off"
+          />
+          <div id="friend-lists">
+            <ul id="friend-matches" hidden></ul>
+            <ul id="muted-friends"></ul>
+          </div>
+        </section>
       </div>
     </section>
 

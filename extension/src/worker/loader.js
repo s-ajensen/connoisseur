@@ -1,6 +1,6 @@
 const MAX_AGE_MS = 10 * 60 * 1000;
 const EMPTY_LISTING = { friends: [], recommendations: [], ownVideoIds: [] };
-const NO_SETTINGS = { replacementRatio: 0, mutedFriends: [] };
+const NO_SETTINGS = { replacementRatio: 0, mutedFriends: [], avatarAlign: "left" };
 
 export function createLoader({ storage, server, now }) {
   let refreshing = null;

@@ -23,6 +23,11 @@ connoisseur-recommenders {
     line-height: 16px;
   }
 
+  :root[connoisseur-avatar-align="right"] &[place="tile"] .row {
+    left: auto;
+    right: var(--inset);
+  }
+
   &[place="preview"] .row {
     opacity: 0.6;
     transition: opacity 150ms ease-out;
@@ -103,6 +108,11 @@ connoisseur-recommenders {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  :root[connoisseur-avatar-align="right"] &[place="tile"] .label {
+    left: auto;
+    right: 0;
   }
 
   .more .label {
