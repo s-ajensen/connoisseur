@@ -20,7 +20,8 @@
 (def liberty-city-path (str "/recommendations/" gta/liberty-city-video))
 (def liberty-city-status-path (str "/video-statuses/" gta/liberty-city-video))
 
-(def settings {:replacementRatio 0.5 :mutedFriends [gta/roman-id]})
+(def settings
+  {:replacementRatio 0.5 :mutedFriends [gta/roman-id] :avatarAlign "right"})
 
 (defn- find-free-port []
   (with-open [socket (ServerSocket. 0)]
@@ -102,7 +103,7 @@
             [(call-status :put "/settings" :secret roman :body settings)
              (call-status :put "/settings"
                :secret again :body {:mutedFriends []})])
-          (should= {:replacementRatio 0.5 :mutedFriends []}
+          (should= (assoc settings :mutedFriends [])
             (read-json (call :get "/settings" :secret roman)))))))
 
   (it "keeps what each route stored on a migrated database, after a restart"

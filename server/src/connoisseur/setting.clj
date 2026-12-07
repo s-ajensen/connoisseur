@@ -10,13 +10,14 @@
   [:map
    [:replacement-ratio [:double {:min 0 :max 1}]]
    [:muted-friends
-    [:set {:decode/db edn/read-string :encode/db pr-str} :int]]])
+    [:set {:decode/db edn/read-string :encode/db pr-str} :int]]
+   [:avatar-align [:enum :left :right]]])
 
 (def Changes
   (mu/optional-keys Settings))
 
 (def defaults
-  {:replacement-ratio 0.25 :muted-friends #{}})
+  {:replacement-ratio 0.25 :muted-friends #{} :avatar-align :left})
 
 (def ^:private db-transformer (mt/transformer {:name :db}))
 

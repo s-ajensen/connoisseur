@@ -7,4 +7,5 @@
                        :strategy :pre-populated
                        :db       {:type "INTEGER PRIMARY KEY"}}
    :replacement-ratio {:type :double :db {:column "replacement_ratio"}}
-   :muted-friends     {:type :string :db {:column "muted_friends"}}})
+   :muted-friends     {:type :string :db {:column "muted_friends"}}
+   :avatar-align      {:type :keyword :db {:column "avatar_align"}}})

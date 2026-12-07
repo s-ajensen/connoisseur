@@ -161,6 +161,7 @@
                       {:replacementRatio "half"}
                       {:mutedFriends gta/roman-id}
                       {:mutedFriends ["roman"]}
+                      {:avatarAlign "center"}
                       {:replacementRatio 0.5 :mutedFriends ["roman"]}
                       {:replacementRatio 0.5 :avatarSide "left"}]]
       (should= 400 (:status (save-settings settings gta/niko-account))))
@@ -288,10 +289,14 @@
     (should= 204
       (:status (save-settings {:mutedFriends [gta/roman-id]}
                  gta/niko-account)))
+    (should= 204
+      (:status (save-settings {:avatarAlign "right"} gta/niko-account)))
     (let [response (request :get "/settings" :account gta/niko-account)]
       (should= 200 (:status response))
       (should-start-with "application/json" (read-content-type response))
-      (should= {:replacementRatio 1.0 :mutedFriends [gta/roman-id]}
+      (should= {:replacementRatio 1.0
+                :mutedFriends     [gta/roman-id]
+                :avatarAlign      "right"}
         (read-json response))))
 
   (it "writes the friends who have logged in as JSON"
