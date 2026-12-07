@@ -1,4 +1,4 @@
-export const serverUrl = "http://127.0.0.1:3200";
+import { serverUrl } from "./config.js";
 
 export async function requestCode(email) {
   const response = await send("POST", "/session/code", { body: { email } });

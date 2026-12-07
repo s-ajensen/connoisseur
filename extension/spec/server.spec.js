@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { extensionDirectory } from "./helpers/extension.js";
 
 const server = await import(new URL("server.js", extensionDirectory));
+const { serverUrl } = await import(new URL("config.js", extensionDirectory));
 
 const session = { secret: "niko-secret", user: { id: 1, nickname: "Niko Bellic", avatarUrl: null } };
 
@@ -58,7 +59,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.requestCode("niko@liberty-city.example"), { status: 204 });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/session/code`,
+        url: `${serverUrl}/session/code`,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "niko@liberty-city.example" }),
@@ -72,7 +73,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.logIn("niko@liberty-city.example", "1234-5678"), { status: 201, session });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/session`,
+        url: `${serverUrl}/session`,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "niko@liberty-city.example", code: "1234-5678" }),
@@ -86,7 +87,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.logOut("niko-secret"), { status: 204 });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/session`,
+        url: `${serverUrl}/session`,
         method: "DELETE",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,
@@ -100,7 +101,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.recommend("niko-secret", ["LibertyCity"]), { status: 204 });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/recommendations`,
+        url: `${serverUrl}/recommendations`,
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer niko-secret" },
         body: JSON.stringify({ videoIds: ["LibertyCity"] }),
@@ -114,7 +115,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.unrecommend("niko-secret", "LibertyCity"), { status: 204 });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/recommendations/LibertyCity`,
+        url: `${serverUrl}/recommendations/LibertyCity`,
         method: "DELETE",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,
@@ -128,7 +129,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.markVideo("niko-secret", "LibertyCity", "skipped"), { status: 204 });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/video-statuses/LibertyCity`,
+        url: `${serverUrl}/video-statuses/LibertyCity`,
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer niko-secret" },
         body: JSON.stringify({ status: "skipped" }),
@@ -142,7 +143,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.saveSettings("niko-secret", { replacementRatio: 0.4 }), { status: 204 });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/settings`,
+        url: `${serverUrl}/settings`,
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer niko-secret" },
         body: JSON.stringify({ replacementRatio: 0.4 }),
@@ -157,7 +158,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.listRecommendations("niko-secret"), { status: 200, listing });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/recommendations`,
+        url: `${serverUrl}/recommendations`,
         method: "GET",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,
@@ -172,7 +173,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.readSettings("niko-secret"), { status: 200, settings });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/settings`,
+        url: `${serverUrl}/settings`,
         method: "GET",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,
@@ -187,7 +188,7 @@ describe("the server client", () => {
     assert.deepEqual(await server.listFriends("niko-secret"), { status: 200, friends });
     assert.deepEqual(requests, [
       {
-        url: `${server.serverUrl}/friends`,
+        url: `${serverUrl}/friends`,
         method: "GET",
         headers: { Authorization: "Bearer niko-secret" },
         body: undefined,

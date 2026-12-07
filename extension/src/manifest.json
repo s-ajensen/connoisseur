@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Shows which of your Friendly friends recommended a YouTube video.",
   "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1:3200/*"],
+  "host_permissions": ["https://connoisseur.sajensen.dev/*", "http://127.0.0.1:3200/*"],
   "action": {
     "default_popup": "popup/popup.html"
   },

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { extensionDirectory, readManifest } from "./helpers/extension.js";
 
-const { serverUrl } = await import(new URL("server.js", extensionDirectory));
+const { serverUrl } = await import(new URL("config.js", extensionDirectory));
 
 function listNamedFiles(manifest) {
   return [
@@ -20,7 +20,7 @@ describe("the manifest", () => {
     assert.deepEqual(missing, []);
   });
 
-  it("lets the extension call the server", () => {
-    assert.deepEqual(readManifest().host_permissions, [`${serverUrl}/*`]);
+  it("lets the extension call the server its config names", () => {
+    assert.ok(readManifest().host_permissions.includes(`${serverUrl}/*`));
   });
 });
