@@ -80,6 +80,19 @@ describe("findPlacements", () => {
     ]);
   });
 
+  it("finds the thumbnail link and video of YouTube's older tiles, a search result and a playlist panel row", () => {
+    const { page, found } = findPlacements(readFixture("search-result") + readFixture("playlist-panel-row"));
+
+    assert.deepEqual(found, [
+      { place: "tile", element: page.document.querySelector("ytd-video-renderer a#thumbnail"), videoId: "dwsSbAKs3yo" },
+      {
+        place: "tile",
+        element: page.document.querySelector("ytd-playlist-panel-video-renderer a#thumbnail"),
+        videoId: "UuizNQUOFCI",
+      },
+    ]);
+  });
+
   it("finds the link of the playing preview and the video it plays", () => {
     const { page, found } = findPlacements(playingPreview);
 

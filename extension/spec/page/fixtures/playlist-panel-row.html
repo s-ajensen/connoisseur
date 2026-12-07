@@ -1,0 +1,80 @@
+<ytd-playlist-panel-video-renderer>
+  <ytd-thumbnail
+      disable-now-playing
+      disable-tooltips
+      now-playing-equalizer-only
+      width="100"
+      class="style-scope ytd-playlist-panel-video-renderer"
+      size="medium"
+      loaded
+  >
+    <a
+        aria-hidden="true"
+        class="yt-simple-endpoint inline-block style-scope ytd-thumbnail"
+        id="thumbnail"
+        tabindex="-1"
+        rel="null"
+        href="/watch?v=UuizNQUOFCI&amp;list=PL6KwzgIePF4BbeyY14AVTLNz12UjMcJWC&amp;index=1&amp;pp=iAQB8AUB"
+    >
+      <yt-image class="style-scope ytd-thumbnail">
+        <img
+            class="ytCoreImageHost ytCoreImageFillParentHeight ytCoreImageFillParentWidth ytCoreImageContentModeScaleAspectFill ytCoreImageLoaded"
+            alt="true"
+            style="background-color: transparent;"
+            src="https://i.ytimg.com/vi/UuizNQUOFCI/hqdefault.jpg?sqp=-oaymwFACKgBEF5IWvKriqkDMwgBFQAAiEIYAdgBAeIBCggYEAIYBjgBQAHwAQH4Af4JgALQBYoCDAgAEAEYZSBUKEcwDw==&amp;rs=AOn4CLDAjF-kXCOPF8fCpUTj033zNajayA"
+        >
+      </yt-image>
+      <div id="overlays" class="style-scope ytd-thumbnail">
+        <ytd-thumbnail-overlay-time-status-renderer
+            class="ytdThumbnailOverlayTimeStatusRendererHost style-scope ytd-thumbnail"
+            overlay-style="DEFAULT"
+            hide-time-status
+        >
+          <ytd-badge-supported-renderer system-icons is-thumbnail-badge>
+            <yt-badge-supported-renderer class="style-scope ytd-badge-supported-renderer"></yt-badge-supported-renderer>
+          </ytd-badge-supported-renderer>
+          <div class="ytdThumbnailOverlayTimeStatusRendererThumbnailOverlayBadgeShape">
+            <badge-shape
+                class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault ytBadgeShapeThumbnailBadge ytBadgeShapeModern ytBadgeShapeTypography"
+                role="img"
+                aria-label="3 minutes, 2 seconds"
+            >
+              <div class="ytBadgeShapeText" aria-hidden="true">
+                3:02
+              </div>
+            </badge-shape>
+          </div>
+          <div class="ytdThumbnailOverlayTimeStatusRendererTimeStatus" hidden="true">
+            <span class="ytdThumbnailOverlayTimeStatusRendererText" aria-label="3 minutes, 2 seconds">
+              <span class="ytAttributedStringHost ytAttributedStringWhiteSpacePreWrap" role="text" style>
+                3:02
+              </span>
+            </span>
+          </div>
+        </ytd-thumbnail-overlay-time-status-renderer>
+        <ytd-thumbnail-overlay-now-playing-renderer
+            class="ytdThumbnailOverlayNowPlayingRendererHost ytdThumbnailOverlayNowPlayingRendererEqualizerOnly style-scope ytd-thumbnail"
+        >
+          <span id="overlay-text" class="ytdThumbnailOverlayNowPlayingRendererOverlayText" hidden="true">
+            <span class="ytAttributedStringHost ytAttributedStringWhiteSpacePreWrap" role="text" style>
+              Now playing
+            </span>
+          </span>
+          <ytd-thumbnail-overlay-equalizer
+              class="ytdThumbnailOverlayEqualizerHost ytdThumbnailOverlayNowPlayingRendererEqualizer"
+          >
+            <svg class="ytdThumbnailOverlayEqualizerEqualizer" viewBox="0 0 55 95">
+              <g>
+                <rect class="ytdThumbnailOverlayEqualizerBar" x="0"></rect>
+                <rect class="ytdThumbnailOverlayEqualizerBar" x="20"></rect>
+                <rect class="ytdThumbnailOverlayEqualizerBar" x="40"></rect>
+              </g>
+            </svg>
+          </ytd-thumbnail-overlay-equalizer>
+        </ytd-thumbnail-overlay-now-playing-renderer>
+      </div>
+      <div id="mouseover-overlay" class="style-scope ytd-thumbnail"></div>
+      <div id="hover-overlays" class="style-scope ytd-thumbnail"></div>
+    </a>
+  </ytd-thumbnail>
+</ytd-playlist-panel-video-renderer>

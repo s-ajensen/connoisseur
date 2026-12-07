@@ -1,5 +1,5 @@
 const PLACEMENT_SELECTORS = {
-  tile: "a.ytLockupViewModelContentImage > yt-thumbnail-view-model",
+  tile: "a.ytLockupViewModelContentImage > yt-thumbnail-view-model, ytd-thumbnail > a#thumbnail",
   preview: "#video-preview a.ytdVideoPreviewMediaContainerLink",
 };
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;

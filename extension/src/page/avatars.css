@@ -41,6 +41,14 @@ connoisseur-recommenders {
     }
   }
 
+  @container (width < 140px) {
+    .row {
+      --size: 18px;
+      --overlap: 5px;
+      --inset: 3px;
+    }
+  }
+
   .friend,
   .more {
     position: relative;

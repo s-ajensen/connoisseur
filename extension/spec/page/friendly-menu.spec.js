@@ -223,4 +223,7 @@ describe("the Friendly rows in a tile's menu", () => {
 
     assert.deepEqual(readListVideoIds(page).slice(1, -1), ["xuXHrHRZzLk", "m_HWzv5mkRg", "teTpxVcYkH4"]);
   });
+
+  it.todo("adds the Friendly rows to the older menu that a search result opens");
+  it.todo("adds the Friendly rows to the older menu that a playlist panel row opens");
 });
