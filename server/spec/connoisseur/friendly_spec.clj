@@ -107,10 +107,11 @@
         (should= false (request-code (:email gta/dimitri-account) "en"))
         (should= nil (fake/read-mail *fake* (:email gta/dimitri-account))))
 
-      (it "has Friendly mail a code in the locale asked for"
+      (it "has Friendly mail a read-only code in the locale asked for"
         (should= true (request-code (:email gta/niko-account) "ru"))
-        (should= "ru"
-          (:locale (fake/read-mail *fake* (:email gta/niko-account))))))
+        (should= {:locale "ru" :permission "read"}
+          (-> (fake/read-mail *fake* (:email gta/niko-account))
+              (select-keys [:locale :permission])))))
 
     (context "log-in!"
       (it "throws unavailable with the status Friendly answers unexpectedly"

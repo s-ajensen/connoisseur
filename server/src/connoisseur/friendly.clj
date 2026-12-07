@@ -73,9 +73,11 @@
 (defn ->locale [lang-tag]
   (if (= "ru" (re-find #"^[a-z]+" (str lang-tag))) "ru" "en"))
 
+(def ^:private permission "read")
+
 (defn request-code! [email locale]
-  (let [{:keys [status]} (post-json! "/auth/email"
-                           {"X-Locale" locale} {:email email})]
+  (let [{:keys [status]} (post-json! "/auth/email" {"X-Locale" locale}
+                           {:email email :permission permission})]
     (case status
       200 true
       401 false
@@ -87,7 +89,9 @@
 (defn log-in! [email code]
   (when (valid? code)
     (let [response (post-json! "/auth/login" {}
-                     {:email email :code (parse-long code)})
+                     {:email      email
+                      :code       (parse-long code)
+                      :permission permission})
           identity (-> (read-json response) (select-keys [:id :token]) delay)]
       (case (:status response)
         200 (check-shape Auth @identity)

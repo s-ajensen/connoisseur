@@ -17,8 +17,9 @@
       nil)))
 
 (defn- read-fields [request fields]
-  (let [body (read-json request)]
-    (when (and (map? body) (= (set fields) (set (keys body))))
+  (let [body (read-json request)
+        body (when (map? body) (merge {"permission" "write"} body))]
+    (when (= (set fields) (set (keys body)))
       body)))
 
 (defn- valid-email? [email]
@@ -30,22 +31,27 @@
 (defn- valid-locale? [locale]
   (contains? #{"en" "ru"} locale))
 
+(defn- valid-permission? [permission]
+  (contains? #{"read" "write"} permission))
+
 (defn- generate-code []
   (str (+ min-code (rand-int (- (inc max-code) min-code)))))
 
-(defn- mail-code! [state email locale]
+(defn- mail-code! [state email mail]
   (if (get-in @state [:accounts email])
     (do
-      (swap! state assoc-in [:mail email]
-        {:code (generate-code) :locale locale})
+      (swap! state assoc-in [:mail email] (assoc mail :code (generate-code)))
       {:status 200})
     {:status 401}))
 
 (defn- answer-email [state request]
-  (let [locale (get-in request [:headers "x-locale"])
-        email  (get (read-fields request ["email"]) "email")]
-    (if (and (valid-locale? locale) (valid-email? email))
-      (mail-code! state email locale)
+  (let [locale                     (get-in request [:headers "x-locale"])
+        {:strs [email permission]} (read-fields request
+                                     ["email" "permission"])]
+    (if (and (valid-locale? locale)
+          (valid-email? email)
+          (valid-permission? permission))
+      (mail-code! state email {:locale locale :permission permission})
       {:status 400})))
 
 (defn- ->user-access-hash [id]
@@ -62,8 +68,9 @@
 (defn- valid-code? [code]
   (and (int? code) (<= min-code code max-code)))
 
-(defn- accept-code! [state email code]
-  (if (= (str code) (get-in @state [:mail email :code]))
+(defn- accept-code! [state email code permission]
+  (if (= {:code (str code) :permission permission}
+         (select-keys (get-in @state [:mail email]) [:code :permission]))
     (let [id (get-in @state [:accounts email :id])]
       {:status 200
        :body   (json/write-value-as-string
@@ -73,9 +80,12 @@
     {:status 403}))
 
 (defn- answer-login [state request]
-  (let [{:strs [email code]} (read-fields request ["email" "code"])]
-    (if (and (valid-email? email) (valid-code? code))
-      (accept-code! state email code)
+  (let [{:strs [email code permission]} (read-fields request
+                                          ["email" "code" "permission"])]
+    (if (and (valid-email? email)
+          (valid-code? code)
+          (valid-permission? permission))
+      (accept-code! state email code permission)
       {:status 400})))
 
 (defn- find-account [state id]
