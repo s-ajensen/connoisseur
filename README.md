@@ -6,7 +6,7 @@ This is an alpha for browsers that can run Chromium extensions.
 
 ## Install
 
-1. Download this repository (**Code**, then **Download ZIP**) and unpack it.
+1. Download/clone this repository
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the `extension/src` folder.
 4. Open Connoisseur from the browser's extensions menu and log in with your Friendly email address. Friendly emails you a code.
